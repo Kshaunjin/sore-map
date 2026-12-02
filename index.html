@@ -1,0 +1,678 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>酸痛地圖</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm, clinical, quick to scan — a physio's light box, not a game
+   IDEA: a hologram anatomy scanner; pick a muscle and the scanner flies to it
+   PICTURE: full-height translucent body on a deep navy stage, muscles glow orange when chosen
+   COLOUR and TYPE: navy stage #06122a, scanner cyan #4fd2ff, one hot accent #ff6a3d; Noto Sans TC
+   LAYOUT: 3D stage left fills the height, muscle list right; under 900px the stage sticks on top */
+:root{color-scheme:light dark;
+  --bg:light-dark(#ffffff,#08101f);--ink:light-dark(#0f1a2c,#e6eefb);--mut:light-dark(#5a6778,#93a3bb);
+  --line:light-dark(#e3e8ef,#1c2940);--card:light-dark(#f6f8fb,#0e1a2f);--hot:#ff6a3d;--cy:#2bb6ea;--amb:light-dark(#b8740a,#ffc35c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(340px,440px);height:100vh}
+.stage{position:relative;background:radial-gradient(120% 80% at 50% 92%,#123a66 0%,#0a1d3d 38%,#06122a 75%);overflow:hidden;color:#dff4ff}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.brand{position:absolute;left:20px;top:16px;z-index:2;pointer-events:none}
+.brand h1{margin:0;font-size:clamp(22px,2.6vw,32px);line-height:1.05;font-weight:900;letter-spacing:.02em}
+.brand p{margin:4px 0 0;font-size:13px;color:#8fc9e8}
+.tools{position:absolute;right:14px;top:14px;z-index:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tools button{font:500 14px/1 inherit;color:#dff4ff;background:rgba(79,210,255,.1);border:1px solid rgba(79,210,255,.35);border-radius:999px;padding:0 14px;height:36px;cursor:pointer}
+.tools button:hover{background:rgba(79,210,255,.22)}
+.tools button:focus-visible,.row:focus-visible,.chip:focus-visible,#q:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.hint{position:absolute;left:20px;bottom:14px;font-size:13px;color:#8fc9e8;z-index:2;pointer-events:none}
+.tag{position:absolute;z-index:3;pointer-events:none;transform:translate(14px,-50%);display:none;white-space:nowrap}
+.tag b{display:block;font-size:17px;color:#fff;text-shadow:0 0 12px rgba(255,106,61,.8)}
+.tag span{font-size:13px;color:#ffc2ad}
+.tag::before{content:"";position:absolute;left:-14px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:var(--hot);box-shadow:0 0 0 4px rgba(255,106,61,.25),0 0 14px var(--hot)}
+.tip{position:absolute;z-index:3;pointer-events:none;font-size:13px;background:rgba(6,18,42,.85);border:1px solid rgba(79,210,255,.4);padding:4px 8px;border-radius:6px;display:none;white-space:nowrap}
+.err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:#8fc9e8}
+.panel{overflow-y:auto;border-left:1px solid var(--line);padding:22px 20px 28px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:18px}
+.seg button{font:700 16px/1 inherit;color:var(--mut);background:none;border:0;border-radius:9px;height:40px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--hot);color:#fff}
+.seg button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.panel h2{font-size:20px;margin:0 0 10px;line-height:1.2}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+.chip{font:500 14px/1 inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 12px;height:34px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--amb);border-color:var(--amb);color:#111}
+#q{width:100%;font:16px inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px;margin-bottom:6px}
+.grp{font-size:13px;color:var(--mut);margin:16px 0 6px;font-weight:700}
+.row{width:100%;display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 6px;min-height:52px;cursor:pointer}
+.row:hover{background:var(--card)}
+.dot{width:10px;height:10px;border-radius:50%;background:var(--cy);opacity:.55}
+.row .n{font-weight:700;font-size:16px}
+.row .e{font-size:13px;color:var(--mut);display:block;font-weight:400}
+.row .ar{color:var(--mut);font-size:13px;transition:transform .2s}
+.row.rel .dot{background:var(--amb);opacity:1}
+.row[aria-expanded=true]{background:var(--card)}
+.row[aria-expanded=true] .dot{background:var(--hot);opacity:1;box-shadow:0 0 10px var(--hot)}
+.row[aria-expanded=true] .ar{transform:rotate(90deg)}
+.det{background:var(--card);padding:4px 14px 14px 28px;border-bottom:1px solid var(--line)}
+.det h4{margin:12px 0 4px;font-size:14px;color:var(--hot)}
+.det p,.det li{font-size:15px;margin:0}
+.det ul{margin:0;padding-left:18px}.det li{margin:3px 0}
+.dose{white-space:nowrap;color:var(--mut);font-size:13px;margin-left:6px}
+.empty{color:var(--mut);font-size:15px;padding:16px 4px}
+.note{font-size:13px;color:var(--mut);margin-top:20px;line-height:1.5}
+.det .exi{list-style:none;margin:2px 0 2px -18px}
+.ex{width:100%;display:flex;align-items:center;justify-content:space-between;gap:10px;text-align:left;font:inherit;font-size:15px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:44px;cursor:pointer}
+.ex:hover{border-color:var(--hot)}.ex:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.ex .dose{display:block;margin:0}
+.play{flex:none;font-size:13px;font-weight:700;color:var(--hot);white-space:nowrap}
+.dlg{position:fixed;inset:0;z-index:50;background:rgba(3,8,20,.7);display:grid;place-items:center;padding:20px}
+.dlg[hidden]{display:none}
+.dbox{width:min(1080px,100%);height:min(660px,100%);display:grid;grid-template-columns:minmax(0,1.5fr) minmax(260px,1fr);background:var(--bg);border-radius:16px;overflow:hidden;box-shadow:0 30px 80px rgba(0,0,0,.5)}
+.dstage{position:relative;background:radial-gradient(120% 80% at 50% 90%,#123a66 0%,#0a1d3d 40%,#06122a 78%);min-height:0}
+.dstage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.dview{position:absolute;left:12px;top:12px;z-index:2;display:flex;gap:6px}
+.dview button,.dctl button{font:500 14px/1 inherit;border-radius:999px;padding:0 14px;height:38px;cursor:pointer}
+.dview button{color:#dff4ff;background:rgba(79,210,255,.12);border:1px solid rgba(79,210,255,.4)}
+.dhint{position:absolute;left:14px;bottom:8px;margin:0;font-size:13px;color:#8fc9e8;pointer-events:none}
+.dinfo{position:relative;padding:24px 22px;overflow-y:auto}
+.dx{position:absolute;right:12px;top:12px;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:18px;cursor:pointer}
+.dm{margin:0;color:var(--hot);font-weight:700;font-size:14px}
+.dinfo h3{margin:4px 50px 4px 0;font-size:clamp(22px,2.6vw,30px);line-height:1.15}
+.dd{margin:0 0 14px;color:var(--mut)}
+.dinfo h4{margin:0 0 6px;font-size:15px}
+.dinfo ol{margin:0;padding-left:20px}.dinfo li{margin:4px 0}
+.dctl{display:flex;gap:8px;margin:18px 0 10px}
+.dctl button{color:var(--ink);background:var(--card);border:1px solid var(--line)}
+.dctl button[aria-pressed=true]{background:var(--hot);color:#fff;border-color:var(--hot)}
+.dn{font-size:13px;color:var(--mut);margin:0}
+@media(max-width:760px){.dlg{padding:0}.dbox{height:100%;border-radius:0;grid-template-columns:1fr;grid-template-rows:minmax(0,56%) minmax(0,1fr)}}
+@media(max-width:900px){
+  .app{display:block;height:auto}
+  .stage{position:sticky;top:0;height:50vh;min-height:300px;z-index:5}
+  .panel{border-left:0;padding:18px 16px 32px}
+  .hint{display:none}
+}
+@media(max-width:600px){.tools button{height:34px;padding:0 11px;font-size:13px}.brand p{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <section class="stage" id="stage" aria-label="3D 人體模型">
+    <div class="brand"><h1>酸痛地圖</h1><p>點選肌群，找出酸痛原因、恢復與加強方式</p></div>
+    <div class="tools">
+      <button data-v="front">正面</button><button data-v="back">背面</button><button data-v="side">側面</button><button id="reset">重設</button>
+    </div>
+    <div class="tag" id="tag"><b></b><span></span></div>
+    <div class="tip" id="tip"></div>
+    <div class="hint">拖曳旋轉 · 滾輪縮放 · 直接點肌肉也能選取</div>
+    <div class="err" id="err">3D 模型載入中…</div>
+  </section>
+  <aside class="panel">
+    <div class="seg" id="seg" role="group" aria-label="部位"><button data-h="up" aria-pressed="true">上半身</button><button data-h="lo" aria-pressed="false">下半身</button></div>
+    <h2>我哪裡痛？</h2>
+    <div class="chips" id="chips"></div>
+    <input id="q" type="search" placeholder="搜尋全身，例如：肩膀、手肘、小腿" aria-label="搜尋肌群">
+    <div id="list"></div>
+    <p class="note">內容為一般運動保健資訊，不能取代診斷。若出現腫脹、瘀青、夜間持續痛、麻木無力，或疼痛超過 2 週沒有改善，請就醫或找物理治療師評估。</p>
+  </aside>
+</div>
+
+<div class="dlg" id="dlg" hidden role="dialog" aria-modal="true" aria-labelledby="dT">
+  <div class="dbox">
+    <div class="dstage" id="dstage"><div class="dview"><button data-c="front">正面</button><button data-c="side">側面</button><button data-c="3q">斜角</button></div><p class="dhint">拖曳可旋轉、縮放</p></div>
+    <div class="dinfo">
+      <button class="dx" id="dx" aria-label="關閉">✕</button>
+      <p class="dm" id="dM"></p>
+      <h3 id="dT"></h3>
+      <p class="dd" id="dD"></p>
+      <h4>動作重點</h4>
+      <ol id="dC"></ol>
+      <div class="dctl"><button id="dP">暫停</button><button id="dS" aria-pressed="false">慢速</button></div>
+      <p class="dn">橘色是這個動作主要訓練的肌群。示範人形為簡化模型，動作角度僅供參考；做動作時若疼痛加劇，請停下來。</p>
+    </div>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+// ---------- data ----------
+// p: ellipsoids [x,y,z,sx,sy,sz,rz] for the +x leg (mirrored for the other); v: camera view; d: distance
+const M=[
+{id:'upper-trap',zh:'上斜方肌',en:'Upper trapezius',g:'頸部',v:'backhi',d:.8,
+ p:[[.1,1.47,-.03,.09,.032,.045,-.35]],
+ pain:'脖子後側到肩膀上方緊硬、痠痛，常連帶後腦勺或太陽穴頭痛。',
+ cause:['長時間低頭滑手機，或電腦螢幕太低','打字時聳肩，壓力大時不自覺聳肩','單肩背包或包包太重'],
+ rec:['熱敷 10–15 分鐘','側頸伸展（耳朵靠向肩膀，另一側手往下沉），每側 30 秒 × 2','每 30–45 分鐘起身，聳肩再放下 10 下'],
+ tr:[['彈力帶划船（夾緊肩胛）','3 × 12','row'],['俯臥 Y 字上舉','3 × 10','proneY'],['肩胛下壓（練下斜方肌）','3 × 12','scapDep']]},
+{id:'levator',zh:'提肩胛肌',en:'Levator scapulae',g:'頸部',v:'back',d:.7,
+ p:[[.05,1.5,-.035,.015,.055,.015,.35]],
+ pain:'脖子側後方到肩胛骨內上角的點狀痛；轉頭、低頭時卡住（落枕常見）。',
+ cause:['睡姿不良或枕頭高度不合','用肩膀夾手機講電話','長時間轉頭看側邊螢幕'],
+ rec:['鼻子朝向腋下的斜向伸展，每側 30 秒 × 2','按摩球抵牆，壓肩胛骨內上角 60 秒','落枕初期以溫和活動為主，不要用力扳脖子'],
+ tr:[['收下巴（頸深層屈肌）','3 × 10，每下停 5 秒','chinTuck'],['彈力帶划船','3 × 12','row']]},
+{id:'scm',zh:'胸鎖乳突肌',en:'Sternocleidomastoid',g:'頸部',v:'front3q',d:.7,
+ p:[[.035,1.5,.03,.012,.06,.013,-.45]],
+ pain:'脖子前側斜條、耳後或太陽穴附近痛，有時伴隨頭暈或眼眶周圍痛。',
+ cause:['頭往前伸的姿勢（烏龜頸）','呼吸淺快、用嘴呼吸，頸部輔助呼吸肌過勞','長時間仰頭，例如看高處、仰式游泳'],
+ rec:['輕輕捏揉放鬆（不要深壓脖子前方，避開頸動脈）','頭微仰並轉向對側的伸展，20–30 秒 × 2','練習腹式呼吸'],
+ tr:[['收下巴','3 × 10，每下停 5 秒','chinTuck'],['靠牆天使','3 × 10','wallAngel']]},
+{id:'deltoid',zh:'三角肌',en:'Deltoid',g:'肩膀',v:'side',d:.8,
+ p:[[.215,1.39,0,.05,.07,.055,.1]],
+ pain:'肩膀外側、上臂上端痠痛；手往側邊或前方抬時痛。',
+ cause:['推舉、側平舉的訓練量突然增加','長時間舉手工作，例如曬衣服、天花板作業','若痛在肩關節深處、夜間側躺加重，較可能是旋轉肌袖問題'],
+ rec:['按摩球放鬆前側、外側三角肌','手臂在胸前交叉伸展，每側 30 秒 × 2'],
+ tr:[['側平舉（輕重量、慢放）','3 × 12','latRaise'],['啞鈴肩推','3 × 10','ohp'],['面拉','3 × 12','facePull']]},
+{id:'rotator',zh:'旋轉肌袖（棘下肌）',en:'Rotator cuff (infraspinatus)',g:'肩膀',v:'back',d:.8,
+ p:[[.1,1.33,-.1,.055,.045,.02,0]],
+ pain:'肩胛骨上、肩後方深層痠痛，可能延伸到上臂外側；側睡壓到或手伸到背後時痛。',
+ cause:['投擲、羽球、游泳等過頭動作重複太多','胸肌緊、圓肩，讓肩關節空間變小','臥推時手肘張得太開'],
+ rec:['按摩球抵牆滾肩胛骨上方 60–90 秒','睡覺時抱枕頭，避免壓到痛側','手臂舉不起來、無力或夜間持續痛，請就醫評估'],
+ tr:[['彈力帶外旋','3 × 15','extRot'],['側躺啞鈴外旋','3 × 12','sideExtRot'],['面拉','3 × 12','facePull']]},
+{id:'rhomboids',zh:'菱形肌／中斜方肌',en:'Rhomboids & mid trapezius',g:'背部',v:'back',d:.8,
+ p:[[.045,1.33,-.105,.03,.06,.015,0]],
+ pain:'兩片肩胛骨之間灼熱、痠痛，久坐打電腦後最明顯。',
+ cause:['圓肩駝背讓這裡的肌肉長時間被拉長','胸肌緊，把肩膀往前拉','划船類的背部訓練不足'],
+ rec:['按摩球抵牆滾肩胛骨之間 60–90 秒（避開脊椎）','伸展胸肌（門框伸展），通常比伸展背部更有效','把滾筒橫放在上背下方，做胸椎伸展'],
+ tr:[['坐姿划船／彈力帶划船','3 × 12','row'],['俯臥 T 字上舉','3 × 10','proneT'],['彈力帶拉開','3 × 15','pullApart']]},
+{id:'lats',zh:'闊背肌',en:'Latissimus dorsi',g:'背部',v:'back',d:1.0,
+ p:[[.12,1.2,-.07,.05,.11,.04,.15]],
+ pain:'腋下後方到背部側邊痠痛；手舉過頭時有拉緊感。',
+ cause:['引體向上、划船的訓練量突然增加','游泳、攀岩','長期駝背讓肌肉縮短，影響手舉過頭'],
+ rec:['跪姿祈禱式伸展（雙手往前放在椅子上，臀部往後坐），30 秒 × 2','側躺用滾筒滾腋下下方'],
+ tr:[['滑輪下拉','3 × 10','pulldown'],['單臂啞鈴划船','3 × 10／側','dbRow'],['直臂下壓','3 × 12','straightPd']]},
+{id:'pecs',zh:'胸大肌／胸小肌',en:'Pectoralis major & minor',g:'胸與腹',v:'front',d:.9,
+ p:[[.08,1.37,.09,.075,.05,.03,0]],
+ pain:'胸口、腋下前方痠緊；有時壓鎖骨下方會痛，或手臂發麻。',
+ cause:['臥推、伏地挺身的量突然增加','長期圓肩含胸，胸肌縮短','推的訓練多、拉的訓練少'],
+ rec:['門框伸展（手肘 90 度靠門框，身體前傾），每側 30 秒 × 2','按摩球放鬆胸肌外側','胸悶、喘、冒冷汗，或痛到左手臂、下巴，屬於急症，請立即就醫'],
+ tr:[['伏地挺身','3 × 10','pushup'],['啞鈴臥推','3 × 10','dbBench'],['背部划船（拉與推至少 1:1）','3 × 12','row']]},
+{id:'abs',zh:'腹直肌',en:'Rectus abdominis',g:'胸與腹',v:'front',d:.9,
+ p:[[.035,1.12,.075,.03,.12,.02,0]],
+ pain:'肚子正面痠痛；咳嗽、大笑、從床上起身時更明顯。',
+ cause:['捲腹、仰臥起坐的量突然增加','硬舉、搬重物時憋氣用力','劇烈咳嗽'],
+ rec:['俯臥眼鏡蛇式伸展 20–30 秒 × 2','運動後痠痛通常 2–3 天緩解，期間輕度活動即可','腹部局部鼓起或持續疼痛，請就醫'],
+ tr:[['棒式','3 × 30–45 秒','plank'],['死蟲式','3 × 10／側','deadBug'],['反向捲腹','3 × 12','revCrunch']]},
+{id:'obliques',zh:'腹斜肌',en:'Obliques',g:'胸與腹',v:'side',d:.9,
+ p:[[.115,1.1,.03,.03,.08,.05,0]],
+ pain:'腰側、肋骨下緣痠痛；轉身或側彎時痛。',
+ cause:['揮拍、高爾夫等旋轉運動','側彎、俄羅斯轉體的量突然增加','劇烈咳嗽'],
+ rec:['站姿側彎伸展 30 秒 × 2','仰躺、雙膝倒向一側的轉體伸展'],
+ tr:[['側棒式','3 × 20–30 秒／側','sidePlank'],['Pallof 抗旋轉推','3 × 10／側','pallof'],['伐木式','3 × 10／側','woodchop']]},
+{id:'erector',zh:'豎脊肌',en:'Erector spinae',g:'背部',v:'back',d:1.0,
+ p:[[.03,1.15,-.075,.02,.15,.02,0]],
+ pain:'脊椎兩側長條形痠緊；久站久坐後或早上起床特別僵硬。',
+ cause:['硬舉、彎腰搬重物時用背不用腿','久坐駝背，或站姿腰椎過度前凸','臀肌與核心無力，由下背代償'],
+ rec:['熱敷 15 分鐘','嬰兒式、仰躺抱膝伸展 30 秒 × 2','維持輕度活動（例如走路）比完全臥床恢復得快','腿麻、腿無力或大小便異常，請立即就醫'],
+ tr:[['鳥狗式','3 × 10／側','birdDog'],['臀橋','3 × 12','bridge'],['俯臥超人式','3 × 10','superman']]},
+{id:'ql',zh:'腰方肌',en:'Quadratus lumborum',g:'背部',v:'back',d:.9,
+ p:[[.07,1.05,-.06,.025,.05,.025,0]],
+ pain:'下背一側、骨盆上緣深處痛；翻身、起床、彎腰撿東西時突然刺痛。',
+ cause:['長期單側承重，例如抱小孩、單肩包、三七步','臀中肌無力，走路時由腰方肌代償','彎腰加轉身同時用力'],
+ rec:['站姿側彎伸展，或嬰兒式往一側偏，30 秒 × 2','側躺在滾筒上輕柔放鬆腰側'],
+ tr:[['側棒式','3 × 20–30 秒／側','sidePlank'],['單手提物行走','3 × 20 步／側','suitcase'],['側躺抬腿','3 × 15','sideLeg']]},
+{id:'biceps',zh:'肱二頭肌',en:'Biceps brachii',g:'手臂',v:'front',d:.7,
+ p:[[.228,1.26,.03,.028,.08,.025,.17]],
+ pain:'上臂前側痠痛；肩膀前方也可能痛，提重物時明顯。',
+ cause:['二頭彎舉、引體向上的量突然增加（離心動作）','長時間提重物、抱小孩','肩膀前方痛常和圓肩、肩關節不穩有關'],
+ rec:['手臂向後伸直、掌心貼牆，身體轉開伸展，30 秒 × 2','運動後痠痛時以輕度活動、熱敷為主'],
+ tr:[['啞鈴彎舉','3 × 10','curl'],['錘式彎舉','3 × 10','hammer'],['反手划船','3 × 10','row']]},
+{id:'triceps',zh:'肱三頭肌',en:'Triceps brachii',g:'手臂',v:'back',d:.7,
+ p:[[.222,1.28,-.03,.028,.085,.025,.17]],
+ pain:'上臂後側痠痛；手肘後方痛，伸直手臂或推東西時明顯。',
+ cause:['伏地挺身、臥推、雙槓撐體的量突然增加','網球、投擲等伸肘動作'],
+ rec:['過頭屈肘伸展（手掌摸背），每側 30 秒 × 2','滾筒滾上臂後側'],
+ tr:[['窄距伏地挺身','3 × 10','pushupClose'],['繩索下壓','3 × 12','triPd'],['過頭三頭伸展','3 × 10','ohTri']]},
+{id:'forearm-ext',zh:'前臂伸肌群（網球肘）',en:'Forearm extensors',g:'手臂',v:'side',d:.7,
+ p:[[.275,1.03,-.008,.02,.08,.02,.07]],
+ pain:'手肘外側骨頭附近痛，往前臂外側延伸；轉門把、擰毛巾、提水壺時痛。',
+ cause:['長時間打字、用滑鼠、滑手機（手腕往上翹）','網球反拍、搬重物、使用工具','握力長時間過度使用'],
+ rec:['手臂伸直、手腕往下壓的伸展，30 秒 × 3','按摩前臂外側肌肉','調整滑鼠與鍵盤高度，讓手腕保持平直'],
+ tr:[['離心手腕伸展（啞鈴慢放）','3 × 15','wristExt'],['握力球','3 × 15','grip'],['彈力棒扭轉','3 × 15','flexbar']]},
+{id:'forearm-flex',zh:'前臂屈肌群（高爾夫球肘）',en:'Forearm flexors',g:'手臂',v:'front',d:.7,
+ p:[[.25,1.03,.03,.02,.08,.02,.07]],
+ pain:'手肘內側骨頭附近痛；抓握、提物、手腕往內彎時痛。',
+ cause:['高爾夫、攀岩、重訓時大量抓握','長時間用力握工具','投球'],
+ rec:['手臂伸直、手腕往上扳的伸展，30 秒 × 3','按摩前臂內側','無名指和小指發麻，可能是尺神經受壓，請就醫評估'],
+ tr:[['離心手腕屈曲','3 × 15','wristFlex'],['前臂旋前旋後（輕啞鈴）','3 × 12','pronate'],['農夫走路','3 × 30 秒','farmer']]},
+{id:'glute-max',zh:'臀大肌',en:'Gluteus maximus',g:'髖與臀',v:'back',d:1.05,
+ p:[[.085,.92,-.075,.075,.09,.05,0]],
+ pain:'臀部深處、坐骨附近痠緊；久坐後或爬樓梯時明顯。',
+ cause:['久坐讓臀肌長期被拉長、變得不太出力（俗稱臀肌失憶）','深蹲、硬舉、爬坡的訓練量突然增加','跑步時髖部伸展不足，由下背或大腿後側代償'],
+ rec:['按摩球或泡棉滾筒放鬆臀部 60–90 秒','仰臥 4 字形伸展，每側 30 秒 × 2','每坐 45–60 分鐘起身走動一下'],
+ tr:[['臀橋／臀推','3 × 12','bridge'],['保加利亞分腿蹲','3 × 8／側','bss'],['羅馬尼亞硬舉','3 × 8','rdl']]},
+{id:'glute-med',zh:'臀中肌',en:'Gluteus medius',g:'髖與臀',v:'side',d:.95,
+ p:[[.15,1.0,-.02,.05,.055,.042,0]],
+ pain:'髖部外側、褲子口袋上方痠痛；單腳站或側躺壓到會痛。',
+ cause:['單腳支撐時骨盆往另一側下沉（肌力不足）','走路、跑步時膝蓋往內夾','習慣三七步站姿或翹腳'],
+ rec:['按摩球抵牆滾髖外側 60 秒','站姿交叉腿側彎伸展，每側 30 秒 × 2','站立時兩腳平均承重'],
+ tr:[['側躺抬腿','3 × 15','sideLeg'],['彈力帶側走','3 × 12 步／向','bandWalk'],['單腳羅馬尼亞硬舉','3 × 8／側','slRdl']]},
+{id:'iliopsoas',zh:'髂腰肌',en:'Iliopsoas (hip flexor)',g:'髖與臀',v:'front',d:.95,
+ p:[[.07,.97,.035,.025,.1,.025,-.25]],
+ pain:'鼠蹊深處、下腹兩側緊，或連帶下背緊；從坐姿站直時卡卡的。',
+ cause:['長時間久坐讓髖屈肌維持縮短','大量仰臥起坐、抬腿類腹肌訓練','跑步時用抬腿而不是推蹬來前進'],
+ rec:['跪姿弓箭步伸展（收臀、骨盆後傾），每側 30–45 秒 × 2','避免連續坐超過 1 小時'],
+ tr:[['死蟲式（穩定核心）','3 × 10／側','deadBug'],['站姿彈力帶抬膝','3 × 12／側','kneeRaise'],['跪姿弓箭步主動推髖','3 × 10／側','halfKneel']]},
+{id:'quads',zh:'股四頭肌',en:'Quadriceps',g:'大腿',v:'front',d:1.1,
+ p:[[.1,.72,.03,.055,.17,.04,0],[.075,.6,.035,.03,.06,.03,0]],
+ pain:'大腿前側痠脹；下樓梯、蹲下時膝蓋前方痛。',
+ cause:['下坡跑、深蹲、跳躍等離心動作造成延遲性肌肉痠痛（DOMS）','臀部與大腿後側無力，由股四頭肌代償','股四頭肌過緊拉扯髕骨，引發膝前痛'],
+ rec:['泡棉滾筒滾大腿前側 60–90 秒','站姿抓腳踝伸展，每側 30 秒 × 2','輕鬆騎腳踏車 10–15 分鐘促進循環'],
+ tr:[['高腳杯深蹲','3 × 10','goblet'],['登階','3 × 10／側','stepUp'],['靠牆坐（膝前痛較友善）','3 × 30–45 秒','wallSit']]},
+{id:'hamstrings',zh:'膕旁肌（大腿後側）',en:'Hamstrings',g:'大腿',v:'back',d:1.1,
+ p:[[.1,.71,-.03,.05,.16,.04,0]],
+ pain:'大腿後側緊，彎腰摸地有拉扯感；衝刺後容易拉傷。',
+ cause:['久坐加上柔軟度不足','衝刺、踢球、急停等高速動作','臀肌無力時膕旁肌過度代償'],
+ rec:['仰臥毛巾拉腿伸展，每側 30 秒 × 2','滾筒滾大腿後側','若是拉傷，前幾天先休息，不要硬拉伸'],
+ tr:[['羅馬尼亞硬舉','3 × 8','rdl'],['北歐腿彎舉（離心）','3 × 5','nordic'],['單腳臀橋','3 × 10／側','slBridge']]},
+{id:'adductors',zh:'內收肌群（大腿內側）',en:'Adductors',g:'大腿',v:'inner',d:1.05,
+ p:[[.058,.8,.005,.03,.13,.045,.15]],
+ pain:'大腿內側、鼠蹊下方痠痛；側向移動或大步跨出時痛。',
+ cause:['側併步、足球、溜冰等側向運動','寬站深蹲的量突然增加','內收肌相對無力，在快速變向時拉傷'],
+ rec:['蝴蝶式坐姿伸展 30 秒 × 2','青蛙式伸展 30–60 秒','滾筒滾大腿內側'],
+ tr:[['哥本哈根側棒式','3 × 20–30 秒／側','copenhagen'],['側弓步','3 × 8／側','latLunge'],['夾球臀橋','3 × 12','ballBridge']]},
+{id:'it-band',zh:'闊筋膜張肌／髂脛束',en:'TFL & IT band',g:'大腿',v:'side',d:1.15,
+ p:[[.165,.72,0,.012,.2,.028,0],[.155,.95,.03,.025,.045,.025,0]],
+ pain:'大腿外側一路到膝蓋外側緊痛；跑 20–30 分鐘後膝外側刺痛。',
+ cause:['跑量突然增加或常下坡跑','臀中肌無力導致膝蓋內夾','跑鞋磨損不均、總在路面同一側跑'],
+ rec:['放鬆髖外側的闊筋膜張肌與臀部（比直接滾髂脛束更有效）','站姿交叉側彎伸展','暫時降低跑量'],
+ tr:[['蚌殼式','3 × 15／側','clam'],['彈力帶側走','3 × 12 步／向','bandWalk'],['單腳蹲（膝蓋對準腳尖）','3 × 8／側','slSquat']]},
+{id:'gastroc',zh:'腓腸肌（小腿肚）',en:'Gastrocnemius',g:'小腿',v:'back',d:.85,
+ p:[[.117,.38,-.03,.026,.085,.03,0],[.083,.385,-.03,.026,.09,.03,0]],
+ pain:'小腿肚上半部緊繃、抽筋；墊腳尖或上坡時明顯。',
+ cause:['跑量或跳躍量增加','常穿高跟鞋，小腿長時間縮短','脫水或電解質不足，容易夜間抽筋'],
+ rec:['直膝弓箭步推牆伸展，每側 30 秒 × 2','滾筒放鬆小腿','補充水分與電解質'],
+ tr:[['直膝提踵','3 × 15','calfRaise'],['單腳提踵','3 × 12／側','slCalf'],['跳繩（恢復後期）','3 × 30 秒','jumpRope']]},
+{id:'soleus',zh:'比目魚肌',en:'Soleus',g:'小腿',v:'back',d:.8,
+ p:[[.1,.25,-.022,.042,.08,.028,0]],
+ pain:'小腿下半部深層痠痛，靠近跟腱上方；久站久走後痛。',
+ cause:['長距離慢跑的主要出力肌群','屈膝負重多，例如爬坡、騎車','只伸展腓腸肌（直膝），忽略比目魚肌（屈膝）'],
+ rec:['屈膝推牆伸展，每側 30 秒 × 2','按摩球放鬆小腿深層'],
+ tr:[['坐姿提踵（屈膝負重）','3 × 15','seatedCalf'],['屈膝單腳提踵','3 × 12／側','bentCalf']]},
+{id:'achilles',zh:'阿基里斯腱（跟腱）',en:'Achilles tendon',g:'小腿',v:'back',d:.6,
+ p:[[.1,.12,-.03,.012,.06,.011,0]],
+ pain:'腳跟上方的腱部疼痛；早上起床前幾步最僵硬。',
+ cause:['跑量或跳躍增加得太快','小腿肌力不足，負荷集中在肌腱','換了鞋跟落差較低的鞋'],
+ rec:['減量但不完全停：活動時疼痛在 3/10 以下可以接受','不要用力按壓或滾肌腱本身','突然劇痛、聽到「啪」一聲或無法墊腳，請立即就醫'],
+ tr:[['離心提踵（雙腳墊起、單腳慢放）','3 × 15','eccCalf'],['等長提踵（墊腳維持）','5 × 30–45 秒','calfHold']]},
+{id:'tibialis',zh:'脛前肌',en:'Tibialis anterior',g:'小腿',v:'front',d:.8,
+ p:[[.115,.3,.03,.018,.13,.018,0]],
+ pain:'小腿前外側、脛骨旁邊痠痛（前側脛痛）。',
+ cause:['剛開始跑步就快速加量，或常在硬地跑','步幅太大、腳掌拍地','鞋子緩衝不足'],
+ rec:['冰敷 10–15 分鐘','按摩脛骨外側的肌肉（避開骨頭）','改騎車或游泳維持體能；若骨頭上有單點壓痛，需排除疲勞性骨折'],
+ tr:[['坐姿腳尖上勾（可加彈力帶）','3 × 15','toeRaise'],['腳跟走路','3 × 20 步','heelWalk'],['縮小步幅、提高步頻','跑步時','run']]},
+{id:'peroneals',zh:'腓骨肌群',en:'Peroneals (fibularis)',g:'小腿',v:'side',d:.8,
+ p:[[.152,.28,-.006,.014,.11,.016,0]],
+ pain:'小腿外側、外踝後方痠痛。',
+ cause:['腳踝扭傷後沒有完整復健','越野跑或常走不平路面','足部控制不佳，例如扁平足、腳掌外翻'],
+ rec:['滾筒或按摩球放鬆小腿外側','腳踝畫圈恢復活動度'],
+ tr:[['彈力帶腳踝外翻','3 × 15／側','eversion'],['單腳平衡（進階：閉眼或站軟墊）','3 × 30 秒／側','balance']]},
+{id:'plantar',zh:'足底筋膜／足底肌',en:'Plantar fascia & foot',g:'足部',v:'bottom',d:.65,
+ p:[[.1,.012,.045,.03,.01,.085,0]],
+ pain:'腳跟內側或足弓痛；早上下床第一步最痛。',
+ cause:['小腿過緊，拉扯足底筋膜','跑量或站立時間增加','鞋子支撐不足、常赤腳走硬地；體重增加'],
+ rec:['下床前先用毛巾拉腳掌與小腿 30 秒 × 3','網球或冰水瓶滾足底 1–2 分鐘','穿有支撐的鞋，減少赤腳'],
+ tr:[['毛巾抓取','3 × 15','towel'],['短足運動（足弓上提）','3 × 10，每下停 5 秒','shortFoot'],['提踵','3 × 12','calfRaise']]}
+];
+const UPG=new Set(['頸部','肩膀','胸與腹','背部','手臂']);
+M.forEach(m=>{m.h=UPG.has(m.g)?'up':'lo'});
+const SYM_UP=[['脖子後側',['upper-trap','levator']],['脖子前側',['scm']],['肩膀上方',['upper-trap','levator']],['肩膀前側',['deltoid','pecs','biceps']],['肩膀外側／舉手痛',['deltoid','rotator']],['肩胛骨周圍',['rhomboids','rotator','levator']],['胸口',['pecs']],['肚子',['abs','obliques']],['腰側',['ql','obliques']],['下背',['erector','ql']],['上臂後側',['triceps']],['手肘外側',['forearm-ext']],['手肘內側',['forearm-flex']]];
+const SYM_LO=[['臀部',['glute-max','glute-med']],['鼠蹊／髖前',['iliopsoas','adductors']],['大腿前側',['quads']],['大腿後側',['hamstrings']],['大腿內側',['adductors']],['膝蓋前側',['quads']],['膝蓋外側',['it-band','glute-med']],['小腿後側',['gastroc','soleus']],['脛骨前',['tibialis']],['腳踝外側',['peroneals']],['腳跟／足底',['plantar','achilles','soleus']]];
+const VIEW={backhi:[0,.45,-1],front3q:[.7,.12,1],front:[0,.12,1],back:[0,.12,-1],side:[1,.08,.25],inner:[-.35,.1,1],bottom:[.3,-.55,.75]};
+const byId=Object.fromEntries(M.map(m=>[m.id,m]));
+
+let sel=null,sym=null,q='',half='up';
+const listEl=document.getElementById('list'),chipsEl=document.getElementById('chips'),segEl=document.getElementById('seg');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const SYM=()=>half==='up'?SYM_UP:SYM_LO;
+function renderChips(){chipsEl.innerHTML=SYM().map((s,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===sym}">${esc(s[0])}</button>`).join('');
+  segEl.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===half)))}
+function related(){return new Set(sym!==null?SYM()[sym][1]:[])}
+function renderList(){
+  const rel=related();
+  let items=M.filter(m=>q?(m.zh+m.en+m.g+m.pain).toLowerCase().includes(q.toLowerCase()):(m.h===half&&(sym===null||rel.has(m.id))));
+  if(!items.length){listEl.innerHTML='<p class="empty">找不到符合的肌群，換個關鍵字試試。</p>';return}
+  const groups=[...new Set(items.map(m=>m.g))];
+  listEl.innerHTML=groups.map(g=>`<div class="grp">${esc(g)}</div>`+items.filter(m=>m.g===g).map(m=>{
+    const open=sel===m.id;
+    return `<button class="row${rel.has(m.id)?' rel':''}" data-id="${m.id}" aria-expanded="${open}"><span class="dot"></span><span><span class="n">${esc(m.zh)}</span><span class="e">${esc(m.en)}</span></span><span class="ar">▸</span></button>`+
+    (open?`<div class="det"><h4>痛在哪裡</h4><p>${esc(m.pain)}</p><h4>常見原因</h4><ul>${m.cause.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><h4>恢復方法</h4><ul>${m.rec.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><h4>重訓加強</h4><ul>${m.tr.map(t=>`<li class="exi"><button class="ex" data-ex="${t[2]}" data-m="${m.id}" data-d="${esc(t[1])}"><span class="exn">${esc(t[0])}<span class="dose">${esc(t[1])}</span></span><span class="play">▶ 示範</span></button></li>`).join('')}</ul></div>`:'');
+  }).join('')).join('');
+}
+function setHalf(h,fly){if(h===half)return;half=h;sym=null;renderChips();renderList();if(fly&&window.__home)window.__home()}
+segEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(sel)select(null,true);setHalf(b.dataset.h,true);if(window.__home)window.__home()});
+listEl.addEventListener('click',e=>{const x=e.target.closest('.ex');if(x){if(window.__demo)window.__demo(x.dataset.m,x.dataset.ex,x.dataset.d,x);return}const b=e.target.closest('.row');if(!b)return;select(sel===b.dataset.id?null:b.dataset.id)});
+chipsEl.addEventListener('click',e=>{
+  const b=e.target.closest('.chip');if(!b)return;const i=+b.dataset.i;sym=sym===i?null:i;
+  renderChips();
+  const r=sym===null?[]:SYM()[sym][1];
+  if(r.length===1)select(r[0]);else{if(sel&&!r.includes(sel))select(null);else renderList()}
+});
+document.getElementById('q').addEventListener('input',e=>{q=e.target.value.trim();renderList()});
+renderChips();renderList();
+
+// ---------- 3D ----------
+const stage=document.getElementById('stage'),err=document.getElementById('err');
+if(!window.THREE||!THREE.OrbitControls){err.style.display='grid';err.textContent='3D 模型無法載入，右側清單仍可使用。';renderList();}
+else{
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+stage.prepend(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(35,1,.01,50);
+const HOME={p:new THREE.Vector3(0,1.05,3.4),t:new THREE.Vector3(0,.88,0)};
+const HV={up:{p:new THREE.Vector3(0,1.38,2.1),t:new THREE.Vector3(0,1.25,0)},lo:{p:new THREE.Vector3(0,.62,2.3),t:new THREE.Vector3(0,.52,0)}};
+camera.position.copy(HV.up.p);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.target.copy(HV.up.t);controls.enableDamping=true;controls.minDistance=.35;controls.maxDistance=6;
+controls.autoRotate=!reduce;controls.autoRotateSpeed=.7;
+
+const T={value:0};
+const VS=`varying vec3 vN;varying vec3 vV;varying float vY;
+void main(){vec4 wp=modelMatrix*vec4(position,1.0);vY=wp.y;vec4 mv=viewMatrix*wp;vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`;
+const FS=`uniform vec3 c;uniform float k;uniform float b;uniform float p;uniform float t;varying vec3 vN;varying vec3 vV;varying float vY;
+void main(){float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),p);float s=.86+.14*sin(vY*240.0-t*2.5);float a=(f*k+b)*s;gl_FragColor=vec4(c*a,a);}`;
+function holo(col,k,b,p){return new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(col)},k:{value:k},b:{value:b},p:{value:p},t:T},vertexShader:VS,fragmentShader:FS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})}
+
+const body=new THREE.Group();scene.add(body);
+const skin=holo('#4fd2ff',.6,.012,2.4),bone=holo('#d8ecff',.35,.05,1.6);
+const V2=a=>a.map(p=>new THREE.Vector2(p[0],p[1]));
+function lathe(pts,mat,x=0,sz=1,seg=48){const m=new THREE.Mesh(new THREE.LatheGeometry(V2(pts),seg),mat);m.position.x=x;m.scale.z=sz;body.add(m);return m}
+function blob(mat,x,y,z,sx,sy,sz,rz=0,rx=0){const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,0,rz);body.add(m);return m}
+function rod(mat,a,b,r){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),d=B.clone().sub(A);const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.85,d.length(),10),mat);m.position.copy(A).add(B).multiplyScalar(.5);m.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());body.add(m);return m}
+
+// body silhouette
+const leg=[[.026,.06],[.03,.09],[.034,.14],[.045,.22],[.055,.3],[.057,.36],[.052,.42],[.045,.48],[.046,.52],[.058,.58],[.068,.66],[.074,.76],[.08,.86],[.085,.94],[.07,.99]];
+for(const s of[1,-1]){
+  lathe(leg,skin,s*.1,.92);
+  blob(skin,s*.1,.035,.04,.045,.035,.12);
+  rod(skin,[s*.2,1.42,0],[s*.25,1.13,0],.042);rod(skin,[s*.25,1.13,0],[s*.27,.86,.03],.034);
+  blob(skin,s*.275,.8,.035,.03,.06,.018);
+  blob(skin,s*.2,1.41,0,.055,.05,.055);
+  rod(bone,[s*.02,1.455,.05],[s*.19,1.45,.02],.006);
+  // bones
+  rod(bone,[s*.085,.93,0],[s*.1,.5,0],.008);rod(bone,[s*.095,.48,.01],[s*.098,.08,.0],.007);rod(bone,[s*.128,.46,-.012],[s*.125,.08,-.01],.0045);
+  blob(bone,s*.1,.5,.052,.02,.024,.01);
+}
+lathe([[.0,.9],[.17,.93],[.175,.98],[.15,1.06],[.135,1.15],[.15,1.25],[.175,1.34],[.19,1.41],[.12,1.47],[.0,1.48]],skin,0,.62);
+blob(skin,0,.94,-.01,.19,.11,.125);
+rod(skin,[0,1.46,0],[0,1.54,0],.045);
+blob(skin,0,1.64,.005,.095,.115,.105);
+rod(bone,[0,.98,-.04],[0,1.56,-.04],.009);
+const pel=new THREE.Mesh(new THREE.TorusGeometry(.11,.012,10,40),bone);pel.position.set(0,.98,0);pel.rotation.x=Math.PI/2;pel.scale.set(1,.7,1);body.add(pel);
+
+// muscles
+const meshes=[],mst={};
+for(const m of M){
+  const mat=holo('#7fd8ff',.9,.05,1.8);mst[m.id]={mat,k:.9,b:.05,c:new THREE.Color('#7fd8ff')};
+  const ctr=new THREE.Vector3();
+  for(const s of[1,-1])for(const p of m.p){const o=blob(mat,s*p[0],p[1],p[2],p[3],p[4],p[5],s*p[6]);o.userData.id=m.id;meshes.push(o);if(s===1)ctr.add(o.position)}
+  m.ctr=ctr.multiplyScalar(1/m.p.length);
+}
+
+// floor rings + particles
+for(const r of[.35,.6,.9,1.25]){const g=new THREE.BufferGeometry().setFromPoints(new THREE.Path().absarc(0,0,r,0,Math.PI*2).getPoints(96));const l=new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:'#4fd2ff',transparent:true,opacity:.28-r*.12,blending:THREE.AdditiveBlending,depthWrite:false}));l.rotation.x=Math.PI/2;scene.add(l)}
+const N=260,pp=new Float32Array(N*3);for(let i=0;i<N;i++){const a=Math.random()*6.283,r=.25+Math.random()*1.1;pp[i*3]=Math.cos(a)*r;pp[i*3+1]=Math.random()*2;pp[i*3+2]=Math.sin(a)*r}
+const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferAttribute(pp,3));
+const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:'#7fdcff',size:.008,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(pts);
+
+// camera flight
+let tw=null;
+function fly(p,t){if(reduce){camera.position.copy(p);controls.target.copy(t);return}tw={p0:camera.position.clone(),t0:controls.target.clone(),p1:p,t1:t,s:performance.now()}}
+controls.addEventListener('start',()=>{tw=null});
+function focus(m){const d=new THREE.Vector3(...VIEW[m.v]).normalize().multiplyScalar(m.d*1.7);fly(m.ctr.clone().add(d),m.ctr.clone())}
+function orbitView(v){const H=HV[half];const t=sel?byId[sel].ctr.clone():H.t.clone();const dist=sel?byId[sel].d*1.7:H.p.distanceTo(H.t);fly(t.clone().add(new THREE.Vector3(...VIEW[v]).normalize().multiplyScalar(dist)),t)}
+document.querySelectorAll('[data-v]').forEach(b=>b.addEventListener('click',()=>{controls.autoRotate=false;orbitView(b.dataset.v)}));
+document.getElementById('reset').addEventListener('click',()=>{sym=null;renderChips();select(null,true);fly(HOME.p.clone(),HOME.t.clone());controls.autoRotate=!reduce});
+window.__home=()=>{fly(HV[half].p.clone(),HV[half].t.clone())};
+
+window.__focus=(id,stay)=>{if(id)focus(byId[id]);else if(!stay)fly(HV[half].p.clone(),HV[half].t.clone());controls.autoRotate=!id&&!reduce};
+
+// picking
+const ray=new THREE.Raycaster(),ptr=new THREE.Vector2(),tip=document.getElementById('tip');let down=null;
+function hit(e){const r=renderer.domElement.getBoundingClientRect();ptr.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ptr,camera);const h=ray.intersectObjects(meshes)[0];return h&&h.object.userData.id}
+renderer.domElement.addEventListener('pointerdown',e=>{down=[e.clientX,e.clientY]});
+renderer.domElement.addEventListener('pointerup',e=>{if(!down)return;const mv=Math.hypot(e.clientX-down[0],e.clientY-down[1]);down=null;if(mv>6)return;const id=hit(e);if(id)select(id)});
+renderer.domElement.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const id=hit(e);renderer.domElement.style.cursor=id?'pointer':'grab';if(id&&id!==sel){const r=stage.getBoundingClientRect();tip.style.display='block';tip.textContent=byId[id].zh;tip.style.left=(e.clientX-r.left+12)+'px';tip.style.top=(e.clientY-r.top+12)+'px'}else tip.style.display='none'});
+renderer.domElement.addEventListener('pointerleave',()=>{tip.style.display='none'});
+
+// render loop
+const tag=document.getElementById('tag'),tb=tag.querySelector('b'),ts=tag.querySelector('span');
+const C={idle:new THREE.Color('#7fd8ff'),rel:new THREE.Color('#ffc35c'),sel:new THREE.Color('#ff6a3d')};
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+function loop(now){
+  if(window.__demoOpen&&window.__demoOpen()){requestAnimationFrame(loop);return}
+  T.value=now/1000;
+  if(tw){const k=Math.min(1,(now-tw.s)/1000),e=ease(k);camera.position.lerpVectors(tw.p0,tw.p1,e);controls.target.lerpVectors(tw.t0,tw.t1,e);if(k===1)tw=null}
+  controls.update();
+  const rel=related(),any=sel||rel.size;
+  for(const m of M){const s=mst[m.id];let tk,tbv,tc;
+    if(sel===m.id){tk=1.9;tbv=.22+.1*Math.sin(now/260);tc=C.sel}
+    else if(rel.has(m.id)){tk=1.2;tbv=.1;tc=C.rel}
+    else if(any){tk=.35;tbv=.015;tc=C.idle}
+    else{tk=.9;tbv=.05;tc=C.idle}
+    s.k+=(tk-s.k)*.12;s.b+=(tbv-s.b)*.12;s.c.lerp(tc,.12);
+    s.mat.uniforms.k.value=s.k;s.mat.uniforms.b.value=s.b;s.mat.uniforms.c.value.copy(s.c)}
+  skin.uniforms.k.value+=((sel?.4:.6)-skin.uniforms.k.value)*.08;
+  if(!reduce){const a=pg.attributes.position.array;for(let i=1;i<a.length;i+=3){a[i]+=.0012;if(a[i]>2)a[i]=0}pg.attributes.position.needsUpdate=true}
+  if(sel){const m=byId[sel],v=m.ctr.clone().project(camera);if(v.z<1){tag.style.display='block';tag.style.left=((v.x+1)/2*stage.clientWidth)+'px';tag.style.top=((1-v.y)/2*stage.clientHeight)+'px'}else tag.style.display='none';tb.textContent=m.zh;ts.textContent=m.en}else tag.style.display='none';
+  renderer.render(scene,camera);requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+// ---------- exercise demo ----------
+const S={hf:90,kn:90},SEAT=[0,-.1,.46,.36,.43];
+const L2=(a,b)=>[[a,b]];
+const EX={
+row:{n:'彈力帶划船',cam:'side',pr:{lines:[['handL',[.15,1.15,1.15]],['handR',[-.15,1.15,1.15]]]},k:[{kn:12,an:-6,hf:6,shf:80,el:5},{kn:12,an:-6,hf:6,shf:-15,el:95}],c:['雙腳與肩同寬、微屈膝，胸口挺起','先把肩胛骨往後下方夾，再把手肘往後拉到身體兩側','回放時慢慢伸直手臂，肩膀不要聳起']},
+proneY:{n:'俯臥 Y 字上舉',cam:'3q',k:[{rx:90,sha:35,shf:178},{rx:90,sha:35,shf:198,nf:-4}],c:['趴在地上，額頭朝下、脖子保持中立','手臂打開成 Y 字，大拇指朝上','用肩胛骨往下夾的力量把手臂抬離地面，停 2 秒再放下']},
+proneT:{n:'俯臥 T 字上舉',cam:'3q',k:[{rx:90,sha:90},{rx:90,sha:90,shh:22}],c:['趴在地上，手臂往兩側打開成 T 字','把兩片肩胛骨往中間夾，手臂跟著抬起','停 2 秒再慢慢放下，下背不要用力拱起']},
+scapDep:{n:'肩胛下壓（彈力帶下拉）',cam:'front',pr:{lines:[['handL',[.55,2.35,.15]],['handR',[-.55,2.35,.15]]]},k:[{sha:150,sar:90,el:10},{sha:85,sar:90,el:95}],c:['手臂上舉握住高處固定的彈力帶','先把肩膀往下沉、遠離耳朵，再把手肘往下拉','感覺是肩胛骨往下、往後收，而不是只用手臂拉']},
+chinTuck:{n:'收下巴',cam:'side',t:1,h:.9,k:[{},{nf:-10,hd:14}],c:['坐直或站直，眼睛平視前方','下巴往後收，像做出雙下巴，後頸會被拉長','停 5 秒再放鬆，不要低頭']},
+wallAngel:{n:'靠牆天使',cam:'3q',pr:{wall:-.135},k:[{sha:88,sar:90,el:90},{sha:165,sar:90,el:15}],c:['背、臀部、後腦勺貼牆，腳跟離牆一小步','手臂擺成 W 形，手背盡量貼牆','沿著牆往上滑成 Y 形，再慢慢滑回來']},
+latRaise:{n:'側平舉',cam:'front',pr:{db:'LR'},k:[{sha:10},{sha:85,el:10}],c:['雙手拿輕啞鈴，手肘微彎','往兩側抬到與肩同高，不要聳肩','花 3 秒慢慢放下']},
+ohp:{n:'啞鈴肩推',cam:'front',pr:{db:'LR'},k:[{sha:88,sar:90,el:95},{sha:170,sar:90,el:5}],c:['啞鈴在肩膀高度，手肘在手腕正下方','收緊核心，往上推到手臂接近伸直','下背不要往後拱']},
+facePull:{n:'面拉',cam:'3q',pr:{lines:[['handL',[0,1.62,1.15]],['handR',[0,1.62,1.15]]]},k:[{sha:88,shh:-80},{sha:88,shh:20,sar:90,el:95}],c:['彈力帶或繩索固定在臉的高度','往臉的方向拉，手肘往外打開','最後手往上轉，像做出投降手勢，停 1 秒']},
+extRot:{n:'彈力帶外旋',cam:'front',pr:{lines:[['handL','handR']]},k:[{el:90,sar:-10},{el:90,sar:55}],c:['手肘貼在身體兩側、彎 90 度','雙手拉著彈力帶，前臂往外轉開','手肘不要離開身體，慢慢回到原位']},
+sideExtRot:{n:'側躺啞鈴外旋',cam:'front',pr:{db:'L'},k:[{rz:90,shaR:165,elR:40,shaL:0,elL:90,sarL:-45,hf:35,kn:45},{rz:90,shaR:165,elR:40,shaL:0,elL:90,sarL:55,hf:35,kn:45}],c:['側躺，上面那隻手肘貼住腰側、彎 90 度','把啞鈴往天花板方向轉起來','手肘保持貼住身體，慢慢放回']},
+pullApart:{n:'彈力帶拉開',cam:'front',pr:{lines:[['handL','handR']]},k:[{sha:90,shh:-85},{sha:90,shh:10}],c:['手臂伸直在胸前，與肩同寬握住彈力帶','把彈力帶往兩側拉開到胸口','肩胛骨夾緊，停 1 秒再慢慢回來']},
+pulldown:{n:'滑輪下拉',cam:'3q',pr:{box:[SEAT],lines:[['handL','handR'],['handL',[0,2.6,.05]],['handR',[0,2.6,.05]]]},k:[{...S,sha:155,sar:90,el:10},{...S,rx:-8,hf:82,sha:95,sar:90,el:110}],c:['坐穩，手比肩寬握住橫桿','先把肩膀往下沉，再把桿子拉到上胸','身體只微微後仰，不要用甩的']},
+dbRow:{n:'單臂啞鈴划船',cam:'side',pr:{db:'R'},k:[{rx:55,hf:55,kn:15,an:-15,shf:55},{rx:55,hf:55,kn:15,an:-15,shf:55,shfR:-5,elR:100}],c:['髖部往後推、上身前傾，背打直','把啞鈴往腰的方向拉，手肘貼近身體','頂點夾緊肩胛骨，慢慢放下']},
+straightPd:{n:'直臂下壓',cam:'side',pr:{lines:[['handL',[.15,2.1,1.05]],['handR',[-.15,2.1,1.05]]]},k:[{rx:20,hf:20,kn:10,an:-10,shf:95,el:5},{rx:20,hf:20,kn:10,an:-10,shf:5,el:5}],c:['面對高處的繩索，上身微微前傾','手臂打直，從頭頂前方往下壓到大腿旁','全程手肘不彎，感覺腋下後方在出力']},
+pushup:{n:'伏地挺身',cam:'side',lv:['handR','toeR','x'],k:[{rx:78,shf:88,sha:12},{rx:78,shf:20,el:70,sha:25}],c:['雙手略比肩寬，身體從頭到腳成一直線','手肘往後斜 45 度，胸口降到接近地面','推起時核心收緊，臀部不要塌下或翹高']},
+pushupClose:{n:'窄距伏地挺身',cam:'side',lv:['handR','toeR','x'],k:[{rx:78,shf:88,sha:2},{rx:78,shf:20,el:72,sha:4}],c:['雙手與肩同寬或更窄','下降時手肘貼近身體、往後指','推起時感覺上臂後側出力']},
+dbBench:{n:'啞鈴臥推',cam:'3q',pr:{db:'LR',box:[[0,-.5,.36,.9,.42]]},k:[{rx:-90,hf:-25,kn:100,an:-35,sha:0,shf:90},{rx:-90,hf:-25,kn:100,an:-35,sha:75,el:90}],c:['躺在椅子上，雙腳踩穩地面','啞鈴下降到胸口兩側，手肘約 45–75 度','往上推到手臂接近伸直，肩胛骨保持貼住椅子']},
+plank:{n:'棒式',cam:'side',t:1.6,lv:['elbowR','toeR','x'],k:[{rx:85,shf:90,el:90},{rx:85,shf:90,el:90,sf:-2}],c:['手肘在肩膀正下方，前臂貼地','從頭到腳成一直線，收緊肚子和臀部','正常呼吸，不要憋氣']},
+deadBug:{n:'死蟲式',cam:'3q',k:[{rx:-90,shf:90,hf:90,kn:90},{rx:-90,shf:90,hf:90,kn:90,shfL:170,hfR:20,knR:5},{rx:-90,shf:90,hf:90,kn:90},{rx:-90,shf:90,hf:90,kn:90,shfR:170,hfL:20,knL:5}],c:['躺著，手臂朝天花板，膝蓋彎 90 度','下背貼地，對側的手和腳慢慢往外伸','回到中間再換邊，下背全程不離地']},
+revCrunch:{n:'反向捲腹',cam:'side',k:[{rx:-90,hf:90,kn:90,sha:15},{rx:-90,hf:135,kn:90,sha:15}],c:['躺著，膝蓋彎曲抬起','用下腹力量把骨盆捲離地面，膝蓋靠向胸口','慢慢放回，不要用甩的']},
+sidePlank:{n:'側棒式',cam:'front',t:1.6,lv:['elbowR','heelR','z'],k:[{rz:82,shaR:90,elR:90,shaL:5},{rz:82,shaR:90,elR:90,shaL:5,sl:6}],c:['側躺，手肘在肩膀正下方','把臀部抬起，身體成一直線','維持不動，臀部不要往下掉']},
+pallof:{n:'Pallof 抗旋轉推',cam:'front',pr:{lines:[['handL',[1.2,1.25,.25]],['handR',[1.2,1.25,.25]]]},k:[{kn:15,hf:8,an:-7,shf:20,el:110},{kn:15,hf:8,an:-7,shf:90}],c:['側身站在彈力帶旁，雙手握在胸前','把手往正前方推直，身體不要被拉著轉','停 2 秒再收回']},
+woodchop:{n:'伐木式',cam:'front',pr:{lines:[['handL',[.9,2.2,.3]],['handR',[.9,2.2,.3]]]},k:[{st:40,shf:140,sha:0,kn:10},{st:-40,sf:25,shf:30,sha:0,kn:45,hf:30,an:-15}],c:['雙手從一側高處握住繩索或彈力帶','轉動軀幹，把手斜斜往對側膝蓋拉下','髖部跟著轉，慢慢回到起點']},
+birdDog:{n:'鳥狗式',cam:'side',lv:['handL','kneeR','x'],k:[{rx:90,shf:90,hf:90,kn:90,an:70},{rx:90,shf:90,hf:90,kn:90,an:70,shfR:175,hfL:0,knL:0,anL:20}],c:['四足跪姿，手在肩下、膝在髖下','對側手腳同時往前後伸直','骨盆保持水平，停 2 秒再換邊']},
+bridge:{n:'臀橋',cam:'side',lv:['chest','heelR','x'],k:[{rx:-90,hf:50,kn:95,an:45,sha:15},{rx:-90,hf:0,kn:95,an:10,sha:15}],c:['躺著，雙腳踩地、與髖同寬','腳跟踩地，用臀部把髖部推高','頂點夾緊臀部，肋骨不要往上翻']},
+ballBridge:{n:'夾球臀橋',cam:'3q',lv:['chest','heelR','x'],pr:{ball:['kneeL','kneeR']},k:[{rx:-90,hf:50,kn:95,an:45,sha:15,ha:-2},{rx:-90,hf:0,kn:95,an:10,sha:15,ha:-2}],c:['膝蓋間夾一顆球或捲起的毛巾','夾緊球的同時把臀部推高','停 2 秒再慢慢放下']},
+slBridge:{n:'單腳臀橋',cam:'side',lv:['chest','heelR','x'],k:[{rx:-90,hf:50,kn:95,an:45,sha:15,hfL:60,knL:0,anL:0},{rx:-90,hf:0,kn:95,an:10,sha:15,hfL:0,knL:0,anL:0}],c:['一腳踩地，另一腳伸直','用踩地那側的臀部把髖部推高','骨盆保持水平，不要歪向一邊']},
+superman:{n:'俯臥超人式',cam:'side',k:[{rx:90,shf:170},{rx:90,shf:192,sf:-14,hf:-14,nf:-8}],c:['趴著，手臂往前伸直','同時把手臂、胸口和雙腿抬離地面','眼睛看地板，停 2 秒再放下']},
+suitcase:{n:'單手提物行走',cam:'front',t:.5,h:.05,pr:{db:'R'},k:[{hfL:45,knL:70,anL:10},{hfR:45,knR:70,anR:10}],c:['單手提重物，身體保持正直','走路時不要往提重物那側歪','走完一段換手']},
+sideLeg:{n:'側躺抬腿',cam:'front',k:[{rz:90,shaR:165,elR:40,shaL:0},{rz:90,shaR:165,elR:40,shaL:0,haL:40}],c:['側躺，身體成一直線','上面那條腿往上抬，腳尖朝前','不要往後翻身，慢慢放下']},
+curl:{n:'啞鈴彎舉',cam:'3q',pr:{db:'LR'},k:[{sup:90,el:5},{sup:90,el:135}],c:['掌心朝前，手肘貼在身體兩側','彎舉到肩膀前方','花 3 秒慢慢放下，身體不要晃']},
+hammer:{n:'錘式彎舉',cam:'3q',pr:{db:'LR'},k:[{el:5},{el:135}],c:['掌心朝內，像握鐵鎚一樣','手肘不動，彎舉到肩膀前方','慢慢放下']},
+triPd:{n:'繩索下壓',cam:'side',pr:{lines:[['handL',[.05,2.0,.42]],['handR',[-.05,2.0,.42]]]},k:[{rx:8,hf:8,kn:10,an:-10,shf:10,el:100},{rx:8,hf:8,kn:10,an:-10,shf:10,el:5}],c:['手肘固定在身體兩側','只動前臂，往下壓到手臂伸直','慢慢回到手肘 90 度']},
+ohTri:{n:'過頭三頭伸展',cam:'side',pr:{db:'LR'},k:[{shf:165,sha:5,el:135},{shf:170,sha:5,el:10}],c:['雙手拿啞鈴舉過頭','手肘朝前、固定不動，把啞鈴往後腦放下','再把手臂伸直']},
+wristExt:{n:'離心手腕伸展',cam:'side',t:1.4,pr:{db:'LR',box:[SEAT]},k:[{...S,shf:30,el:60,sup:-90,wf:-35},{...S,shf:30,el:60,sup:-90,wf:35}],c:['坐著，前臂放在大腿上，掌心朝下','用另一手幫忙把手腕抬起','只靠痛側手腕慢慢放下（約 3–4 秒）']},
+wristFlex:{n:'離心手腕屈曲',cam:'side',t:1.4,pr:{db:'LR',box:[SEAT]},k:[{...S,shf:30,el:60,sup:90,wf:-35},{...S,shf:30,el:60,sup:90,wf:35}],c:['坐著，前臂放在大腿上，掌心朝上','用另一手幫忙把手腕捲起','只靠痛側手腕慢慢放下（約 3–4 秒）']},
+pronate:{n:'前臂旋前旋後',cam:'front',pr:{db:'LR',box:[SEAT]},k:[{...S,shf:10,el:90,sup:90},{...S,shf:10,el:90,sup:-90}],c:['坐著，手肘彎 90 度，拿輕啞鈴','慢慢把掌心轉向上、再轉向下','手肘固定，只轉前臂']},
+grip:{n:'握力球',cam:'3q',t:.6,h:.2,pr:{grip:1,box:[SEAT]},k:[{...S,shf:10,el:90},{...S,shf:10,el:90}],c:['手握一顆軟球或握力器','用力握緊 3 秒再放鬆','手肘外側痛時先用輕阻力']},
+flexbar:{n:'彈力棒扭轉',cam:'front',pr:{lines:[['handL','handR']]},k:[{shf:35,el:70,sha:15,shh:-30},{shf:35,el:70,sha:15,shh:-30,wfL:40,wfR:-40}],c:['雙手握住彈力棒放在身體前方','一手往下扭、另一手固定','慢慢讓扭轉的那手回正（離心）']},
+farmer:{n:'農夫走路',cam:'front',t:.5,h:.05,pr:{db:'LR'},k:[{hfL:45,knL:70,anL:10},{hfR:45,knR:70,anR:10}],c:['雙手提重物，肩膀往後下沉','抬頭挺胸，用小步伐穩定行走','握緊不要讓重物晃動']},
+rdl:{n:'羅馬尼亞硬舉',cam:'side',pr:{db:'LR'},k:[{},{rx:72,hf:72,kn:18,an:-18,shf:72}],c:['膝蓋微彎，髖部往後推','背打直，啞鈴沿著大腿往下滑','大腿後側有拉緊感就推髖站起']},
+bss:{n:'保加利亞分腿蹲',cam:'side',lift:['toeR','heelR'],pr:{box:[[0,-.53,.45,.3,.34]]},k:[{z:.12,hfL:15,knL:8,anL:-7,hfR:-30,knR:40,anR:80},{z:.12,rx:12,hfL:85,knL:100,anL:-27,hfR:-12,knR:80,anR:70}],c:['後腳腳背放在椅子上，前腳往前一大步','身體往下蹲，前膝對準腳尖','用前腳腳跟踩地站起來']},
+slRdl:{n:'單腳羅馬尼亞硬舉',cam:'side',k:[{shf:5},{rx:75,hfL:75,knL:15,anL:-15,hfR:0,knR:5,shf:75}],c:['單腳站，膝蓋微彎','上身前傾的同時，後腳往後抬成一直線','骨盆保持水平，用臀部力量站回來']},
+bandWalk:{n:'彈力帶側走',cam:'front',t:.45,h:.05,pr:{lines:[['kneeL','kneeR']]},k:[{rx:10,hf:45,kn:50,an:-15},{rx:10,hf:45,kn:50,an:-15,haL:25},{rx:10,hf:45,kn:50,an:-15},{rx:10,hf:45,kn:50,an:-15,haR:25}],c:['彈力帶套在膝蓋上方，半蹲姿勢','往側邊跨步，膝蓋保持往外推','身體不要上下起伏或左右搖晃']},
+kneeRaise:{n:'站姿彈力帶抬膝',cam:'side',pr:{lines:[['toeL','toeR']]},k:[{},{hfL:90,knL:90}],c:['彈力帶套在雙腳腳背','站直，把一側膝蓋抬到髖部高度','停 1 秒再慢慢放下']},
+halfKneel:{n:'跪姿弓箭步推髖',cam:'side',k:[{hfR:0,knR:90,anR:90,hfL:90,knL:90},{z:.08,hfR:-20,knR:90,anR:70,hfL:70,knL:95,anL:-25,shfR:165}],c:['後腳膝蓋跪地，前腳踩地','先收臀、骨盆後傾，再把髖部往前推','後側大腿前方有拉伸感，可把同側手舉高']},
+goblet:{n:'高腳杯深蹲',cam:'3q',pr:{kb:1},k:[{shf:25,el:140,sha:15},{shf:25,el:140,sha:15,rx:25,hf:110,kn:115,an:-30}],c:['雙手把重物抱在胸前，雙腳略比肩寬','臀部往後往下坐，膝蓋對準腳尖','腳跟踩穩地面站起來']},
+stepUp:{n:'登階',cam:'side',pr:{box:[[0,.38,.5,.42,.3]]},k:[{z:-.05,hfR:70,knR:80,anR:-10},{z:.28,hfL:25,knL:75,anL:30}],c:['一腳踩上台階，整個腳掌踩穩','用台階上那腳的力量站上去','慢慢下來，膝蓋不要往內夾']},
+wallSit:{n:'靠牆坐',cam:'side',t:1.6,pr:{wall:-.12},k:[{hf:90,kn:90},{hf:90,kn:90,sf:1}],c:['背靠牆往下滑，膝蓋約 90 度','膝蓋在腳踝正上方','維持 30–45 秒，正常呼吸']},
+nordic:{n:'北歐腿彎舉',cam:'side',lv:['kneeR','toeR','x'],k:[{kn:90,an:90,shf:30,el:70},{kn:28,an:90,shf:70,el:30,_t:2.6},{kn:90,an:90,shf:30,el:70}],c:['跪姿，請人或固定物壓住腳踝','身體打直，慢慢往前傾倒，越慢越好','撐不住時用手接住，再推回起點']},
+copenhagen:{n:'哥本哈根側棒式',cam:'front',t:1.4,lv:['elbowR','heelL','z'],lift:['heelR','toeR'],pr:{box:[[.85,0,.36,.5,.42]]},k:[{rz:90,shaR:90,elR:90,shaL:5,haR:12},{rz:90,shaR:90,elR:90,shaL:5,haR:-8}],c:['側躺，上面那腳的內側放在椅子上','用手肘和上腳撐起身體','下面那腳往上抬靠近椅子，再慢慢放下']},
+latLunge:{n:'側弓步',cam:'front',lv:['heelL','heelR','z'],k:[{ha:25},{haL:35,hfR:75,knR:90,haR:20,anR:-15,rx:25,hfL:25,x:-.08}],c:['雙腳打開比肩寬','往一側坐下，臀部往後推，另一腳伸直','用彎曲那腳推回中間']},
+clam:{n:'蚌殼式',cam:'front',k:[{rz:90,shaR:165,elR:40,shaL:0,hf:45,kn:90},{rz:90,shaR:165,elR:40,shaL:0,hf:45,kn:90,haL:35}],c:['側躺，髖和膝蓋都彎曲','腳跟併攏，把上面的膝蓋打開','骨盆不要往後翻，慢慢合上']},
+slSquat:{n:'單腳蹲',cam:'front',k:[{hfR:30,knR:10,shf:80},{rx:20,hfL:105,knL:100,anL:-15,hfR:60,knR:10,shf:80}],c:['單腳站，另一腳往前抬','慢慢往下蹲，膝蓋對準第二根腳趾','膝蓋不要往內倒']},
+calfRaise:{n:'直膝提踵',cam:'side',t:.9,h:.5,k:[{},{an:35}],c:['雙腳與髖同寬站直','用腳尖把腳跟抬到最高','停 1 秒，花 3 秒慢慢放下']},
+slCalf:{n:'單腳提踵',cam:'side',t:.9,h:.5,k:[{knR:70,hfR:10},{knR:70,hfR:10,anL:35}],c:['單腳站，可扶牆保持平衡','腳跟抬到最高，膝蓋打直','慢慢放下']},
+jumpRope:{n:'跳繩',cam:'side',t:.22,h:0,k:[{kn:12,an:-5,hf:8,sha:25,el:35},{up:.07,an:25,kn:4,sha:25,el:35}],c:['用前腳掌輕跳，腳跟不著地','膝蓋微彎吸收落地','跳的高度只要繩子過得去就好']},
+seatedCalf:{n:'坐姿提踵',cam:'side',t:.9,h:.4,pr:{box:[SEAT]},k:[{...S},{...S,an:28}],c:['坐著，膝蓋彎 90 度，可在大腿上放重物','把腳跟抬到最高','慢慢放下']},
+bentCalf:{n:'屈膝單腳提踵',cam:'side',t:.9,h:.4,k:[{knL:25,hfL:10,anL:-15,knR:70,hfR:10},{knL:25,hfL:10,anL:20,knR:70,hfR:10}],c:['單腳站，膝蓋微彎','保持膝蓋彎曲，把腳跟抬起','慢慢放下']},
+eccCalf:{n:'離心提踵',cam:'side',h:.3,k:[{},{an:35},{an:35,knR:70,hfR:10,_t:.6},{knR:70,hfR:10,_t:3}],c:['雙腳一起把腳跟抬起','抬起另一腳，只用痛側單腳','花 3–4 秒慢慢把腳跟放下']},
+calfHold:{n:'等長提踵',cam:'side',t:1.6,k:[{an:30},{an:30,sf:1}],c:['墊腳尖站著','維持 30–45 秒不動','疼痛控制在 3/10 以內']},
+toeRaise:{n:'坐姿腳尖上勾',cam:'side',t:.8,h:.3,pr:{box:[SEAT]},k:[{...S},{...S,an:-25}],c:['坐著，腳跟踩地','把腳尖往上勾到最高','慢慢放下，可加彈力帶阻力']},
+heelWalk:{n:'腳跟走路',cam:'side',t:.4,h:.05,k:[{an:-25,hfL:30,knL:35},{an:-25,hfR:30,knR:35}],c:['腳尖勾起，只用腳跟著地','小步慢慢往前走','小腿前側會有痠感']},
+run:{n:'縮小步幅、提高步頻',cam:'side',t:.3,h:0,k:[{rx:8,hfL:50,knL:70,hfR:-15,knR:35,anR:20,shfL:-35,elL:95,shfR:45,elR:95},{rx:8,hfR:50,knR:70,hfL:-15,knL:35,anL:20,shfR:-35,elR:95,shfL:45,elL:95}],c:['腳落在身體正下方，不要往前跨太遠','步頻約每分鐘 170–180 步','落地輕、聲音小']},
+eversion:{n:'彈力帶腳踝外翻',cam:'front',pr:{box:[SEAT],lines:[['toeL',[-.35,.02,.55]]]},k:[{...S},{...S,evL:25}],c:['坐著，彈力帶套在前腳掌、拉向內側','腳掌往外側翻轉','慢慢回來，膝蓋不要跟著動']},
+balance:{n:'單腳平衡',cam:'front',t:1.4,k:[{hfR:70,knR:90,sha:30},{hfR:70,knR:90,sha:30,sl:2}],c:['單腳站，另一腳抬起','眼睛看前方一點，維持 30 秒','進階：閉眼或站在軟墊上']},
+towel:{n:'毛巾抓取',cam:'side',t:.5,h:.2,pr:{box:[SEAT]},k:[{...S},{...S,anL:12}],c:['坐著，腳下鋪一條毛巾','用腳趾把毛巾抓起、捲向自己','腳跟不要離地']},
+shortFoot:{n:'短足運動',cam:'side',t:1,h:1,pr:{box:[SEAT]},k:[{...S},{...S,an:4}],c:['坐著，整個腳掌貼地','腳趾不彎，把足弓往上提，讓腳變短','停 5 秒再放鬆']}
+};
+
+
+const dlg=document.getElementById('dlg'),dstage=document.getElementById('dstage');
+let D=null,dOpen=false,lastFocus=null;
+function buildDemo(){
+  const R=Math.PI/180;
+  const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));dstage.prepend(r.domElement);
+  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.01,30);
+  const oc=new THREE.OrbitControls(cam,r.domElement);oc.enableDamping=true;oc.minDistance=.6;oc.maxDistance=7;
+  const sk=holo('#4fd2ff',.8,.035,2.0),pm=holo('#d8ecff',.6,.06,1.5),mm=holo('#ff6a3d',1.8,.25,1.6),bandM=new THREE.LineBasicMaterial({color:'#ffd36b'});
+  const G=(p,x=0,y=0,z=0,o)=>{const g=new THREE.Group();g.position.set(x,y,z);if(o)g.rotation.order=o;p.add(g);return g};
+  const cap=(p,rad,l,y)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(rad,l,6,14),sk);m.position.y=y;p.add(m);return m};
+  const ell=(p,sx,sy,sz,x,y,z,mat=sk)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);p.add(m);return m};
+  const root=G(sc,0,0,0,'YXZ');ell(root,.16,.1,.1,0,0,0);
+  const spine=G(root,0,.05,0,'YXZ');cap(spine,.095,.1,.1);
+  const chest=G(spine,0,.2,0,'YXZ');ell(chest,.17,.16,.11,0,.12,0);
+  const neck=G(chest,0,.29,0);cap(neck,.04,.04,.03);
+  const head=G(neck,0,.07,0);ell(head,.095,.11,.1,0,.08,.01);
+  const sh={},hum={},el={},wr={},hp={},kn={},an={},MK={};
+  const mk=(n,p,x,y,z,rad)=>{const o=new THREE.Object3D();o.position.set(x,y,z);p.add(o);MK[n]={o,r:rad}};
+  for(const s of[1,-1]){const L=s>0?'L':'R';
+    sh[s]=G(chest,s*.19,.24,0,'YXZ');hum[s]=G(sh[s]);cap(hum[s],.045,.19,-.14);
+    el[s]=G(hum[s],0,-.28,0);cap(el[s],.037,.17,-.12);
+    wr[s]=G(el[s],0,-.25,0,'YZX');ell(wr[s],.022,.05,.035,0,-.05,0);
+    hp[s]=G(root,s*.09,-.04,0,'YXZ');cap(hp[s],.066,.29,-.21);
+    kn[s]=G(hp[s],0,-.42,0);cap(kn[s],.05,.3,-.2);
+    an[s]=G(kn[s],0,-.41,0,'XYZ');ell(an[s],.045,.032,.11,0,-.035,.055);
+    mk('heel'+L,an[s],0,-.067,-.045,0);mk('toe'+L,an[s],0,-.06,.16,0);mk('hand'+L,wr[s],0,-.09,0,.025);
+    mk('knee'+L,kn[s],0,0,.02,.055);mk('elbow'+L,el[s],0,0,0,.04);
+  }
+  mk('head',head,0,.08,.01,.11);mk('pelvis',root,0,0,0,.1);mk('chest',chest,0,.12,0,.11);
+  // floor
+  for(const rr of[.4,.75,1.1]){const g=new THREE.BufferGeometry().setFromPoints(new THREE.Path().absarc(0,0,rr,0,Math.PI*2).getPoints(80));const l=new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:'#4fd2ff',transparent:true,opacity:.32-rr*.15,blending:THREE.AdditiveBlending,depthWrite:false}));l.rotation.x=Math.PI/2;sc.add(l)}
+  const props=new THREE.Group();sc.add(props);
+  const dbGeo=(()=>{const g=new THREE.Group();const h=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.15,10),pm);h.rotation.x=Math.PI/2;g.add(h);for(const z of[-.075,.075]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.035,18),pm);p.rotation.x=Math.PI/2;p.position.z=z;g.add(p)}return g})();
+  const BK=['sha','shf','shh','sar','el','wf','sup','hf','ha','hr','kn','an','ev'],DEF={sha:8};
+  function full(p){const o={rx:p.rx||0,ry:p.ry||0,rz:p.rz||0,x:p.x||0,z:p.z||0,up:p.up||0,sf:p.sf||0,sl:p.sl||0,st:p.st||0,nf:p.nf||0,hd:p.hd||0};
+    for(const k of BK){const d=DEF[k]||0;o[k+'L']=p[k+'L']??p[k]??d;o[k+'R']=p[k+'R']??p[k]??d}return o}
+  function apply(o){root.rotation.set(o.rx*R,o.ry*R,o.rz*R);root.position.set(o.x,0,o.z);
+    spine.rotation.set(o.sf*R/2,o.st*R/2,-o.sl*R/2);chest.rotation.set(o.sf*R/2,o.st*R/2,-o.sl*R/2);
+    neck.rotation.x=o.nf*R;head.rotation.x=o.hd*R;
+    for(const s of[1,-1]){const L=s>0?'L':'R';
+      sh[s].rotation.set(-o['shf'+L]*R,s*o['shh'+L]*R,s*o['sha'+L]*R);hum[s].rotation.y=s*o['sar'+L]*R;el[s].rotation.x=-o['el'+L]*R;
+      wr[s].rotation.set(0,s*o['sup'+L]*R,-s*o['wf'+L]*R);
+      hp[s].rotation.set(-o['hf'+L]*R,s*o['hr'+L]*R,s*o['ha'+L]*R);kn[s].rotation.x=o['kn'+L]*R;an[s].rotation.set(o['an'+L]*R,0,s*o['ev'+L]*R)}}
+  const V=new THREE.Vector3();let boxes=[];
+  const gAt=(x,z)=>{let h=0;for(const b of boxes)if(Math.abs(x-b[0])<b[2]/2+.03&&Math.abs(z-b[1])<b[3]/2+.03)h=Math.max(h,b[4]);return h};
+  const contact=m=>{m.o.getWorldPosition(V);return V.y-m.r-gAt(V.x,V.z)};
+  function settle(o,ex){root.position.y=0;root.updateMatrixWorld(true);
+    if(ex.lv){const[a,b,ax]=ex.lv,A=MK[a],B=MK[b],base=root.rotation[ax];
+      const f=d=>{root.rotation[ax]=base+d;root.updateMatrixWorld(true);return contact(A)-contact(B)};
+      let d0=0,f0=f(0),d1=.05,f1=f(d1);
+      for(let i=0;i<10&&Math.abs(f1)>1e-4;i++){const d2=d1-f1*(d1-d0)/((f1-f0)||1e-6);d0=d1;f0=f1;d1=Math.max(-1,Math.min(1,d2));f1=f(d1)}}
+    let mn=1e9;for(const k in MK){if(ex.lift&&ex.lift.includes(k))continue;mn=Math.min(mn,contact(MK[k]))}
+    root.position.y=-mn+o.up;root.updateMatrixWorld(true)}
+  function boneFor(x,y){const s=x>=0?1:-1,ax=Math.abs(x);
+    if(ax>.185&&y>.8&&y<1.5)return y>1.13?hum[s]:(y>.86?el[s]:wr[s]);
+    if(y<.065)return an[s];if(y<.47)return kn[s];if(y<.88&&ax>.02)return hp[s];if(y<1.05)return root;if(y<1.18)return spine;if(y<1.49)return chest;return neck}
+  let st=null,muscles=[];
+  function size(){const w=dstage.clientWidth,h=dstage.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  const dro=new ResizeObserver(size);dro.observe(dstage);
+  const CAM={front:[0,.25,1],side:[1,.22,.12],'3q':[.85,.4,1]};
+  function frame(view){const b=new THREE.Box3().setFromObject(root),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());
+    const d=Math.max(z.x,z.y,z.z)*1.55+.9;cam.position.copy(c).add(new THREE.Vector3(...CAM[view]).normalize().multiplyScalar(d));oc.target.copy(c);oc.update()}
+  function load(mid,id){const ex=EX[id];
+    props.clear();for(const m of muscles)m.parent.remove(m);muscles=[];
+    for(const s of[1,-1])for(const k of[...wr[s].children])if(k.userData.prop)wr[s].remove(k);for(const k of[...chest.children])if(k.userData.prop)chest.remove(k);
+    boxes=[];
+    // rest pose -> attach target muscle
+    apply(full({}));settle(full({}),{});
+    const m=byId[mid];
+    if(m)for(const s of[1,-1])for(const p of m.p){const w=new THREE.Vector3(s*p[0],p[1],p[2]),bone=boneFor(w.x,w.y),loc=bone.worldToLocal(w.clone());
+      const o=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),mm);o.position.copy(loc);o.scale.set(p[3],p[4],p[5]);o.rotation.z=s*p[6];bone.add(o);muscles.push(o)}
+    const pr=ex.pr||{};boxes=pr.box||[];
+    for(const b of boxes){const bx=new THREE.Mesh(new THREE.BoxGeometry(b[2],b[4],b[3]),pm);bx.position.set(b[0],b[4]/2,b[1]);props.add(bx);
+      const e=new THREE.LineSegments(new THREE.EdgesGeometry(bx.geometry),new THREE.LineBasicMaterial({color:'#9fdcff',transparent:true,opacity:.6}));e.position.copy(bx.position);props.add(e)}
+    if(pr.wall!=null){const w=new THREE.Mesh(new THREE.PlaneGeometry(1.6,2.2),holo('#9fdcff',.0,.05,1));w.position.set(0,1.1,pr.wall);props.add(w);
+      const gr=new THREE.GridHelper(1.6,8,'#4fd2ff','#4fd2ff');gr.material.transparent=true;gr.material.opacity=.25;gr.rotation.x=Math.PI/2;gr.position.set(0,1.1,pr.wall);props.add(gr)}
+    if(pr.db)for(const s of[1,-1]){if(!pr.db.includes(s>0?'L':'R'))continue;const d=dbGeo.clone();d.position.y=-.06;d.userData.prop=1;wr[s].add(d)}
+    if(pr.kb){const k=new THREE.Mesh(new THREE.SphereGeometry(.085,20,16),pm);k.position.set(0,.06,.2);k.userData.prop=1;chest.add(k)}
+    const lines=(pr.lines||[]).map(([a,b])=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const l=new THREE.Line(g,bandM);props.add(l);return{a,b,g}});
+    let ball=null;if(pr.ball){ball=new THREE.Mesh(new THREE.SphereGeometry(.075,20,16),pm);props.add(ball)}
+    const grips=[];if(pr.grip)for(const s of[1,-1]){const g=new THREE.Mesh(new THREE.SphereGeometry(.035,16,12),pm);g.position.y=-.06;g.userData.prop=1;wr[s].add(g);grips.push(g)}
+    st={ex,mid,poses:ex.k.map(full),i:0,tt:0,lines,ball,grips};
+    apply(st.poses[0]);settle(st.poses[0],ex);frame(ex.cam||'3q');
+  }
+  const P=new THREE.Vector3(),Q=new THREE.Vector3();
+  const pt=(x,out)=>Array.isArray(x)?out.set(...x):MK[x].o.getWorldPosition(out);
+  const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+  let last=0,playing=true,speed=1;
+  function tick(now){if(!dOpen)return;const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+    if(st){const ex=st.ex,n=st.poses.length,hold=ex.h??.35;
+      if(playing)st.tt+=dt*speed;
+      let nxt=(st.i+1)%n,dur=ex.k[nxt]._t||ex.t||1.2;
+      while(st.tt>hold+dur){st.tt-=hold+dur;st.i=nxt;nxt=(st.i+1)%n;dur=ex.k[nxt]._t||ex.t||1.2}
+      const u=st.tt<hold?0:ease((st.tt-hold)/dur),o={},a=st.poses[st.i],b=st.poses[nxt];
+      for(const k in a)o[k]=a[k]+(b[k]-a[k])*u;
+      apply(o);settle(o,ex);
+      for(const l of st.lines){pt(l.a,P);pt(l.b,Q);const ar=l.g.attributes.position.array;ar[0]=P.x;ar[1]=P.y;ar[2]=P.z;ar[3]=Q.x;ar[4]=Q.y;ar[5]=Q.z;l.g.attributes.position.needsUpdate=true}
+      if(st.ball){pt('kneeL',P);pt('kneeR',Q);st.ball.position.copy(P).add(Q).multiplyScalar(.5)}
+      const sq=.85+.15*Math.cos(now/220);for(const g of st.grips)g.scale.set(sq,1/sq,sq);
+      mm.uniforms.b.value=.22+.08*Math.sin(now/260)}
+    T.value=now/1000;oc.update();r.render(sc,cam);requestAnimationFrame(tick)}
+  return{load,frame,size,start(){last=0;requestAnimationFrame(tick)},setPlay(v){playing=v},setSpeed(v){speed=v}};
+}
+const dT=document.getElementById('dT'),dM=document.getElementById('dM'),dD=document.getElementById('dD'),dC=document.getElementById('dC'),dP=document.getElementById('dP'),dS=document.getElementById('dS');
+window.__demo=(mid,id,dose,btn)=>{const ex=EX[id];if(!ex)return;
+  lastFocus=btn;dlg.hidden=false;dOpen=true;if(!D)D=buildDemo();D.size();
+  const m=byId[mid];dM.textContent=m?'訓練 '+m.zh:'';dT.textContent=ex.n;dD.textContent=dose||'';
+  dC.innerHTML=ex.c.map(c=>`<li>${esc(c)}</li>`).join('');
+  D.setPlay(true);D.setSpeed(1);dP.textContent='暫停';dS.textContent='慢速';dS.setAttribute('aria-pressed','false');
+  D.load(mid,id);D.start();document.getElementById('dx').focus()};
+function closeDemo(){dlg.hidden=true;dOpen=false;if(lastFocus)lastFocus.focus()}
+document.getElementById('dx').addEventListener('click',closeDemo);
+dlg.addEventListener('click',e=>{if(e.target===dlg)closeDemo()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&dOpen)closeDemo()});
+dP.addEventListener('click',()=>{const p=dP.textContent==='暫停';D.setPlay(!p);dP.textContent=p?'播放':'暫停'});
+dS.addEventListener('click',()=>{const s=dS.getAttribute('aria-pressed')!=='true';D.setSpeed(s?.45:1);dS.setAttribute('aria-pressed',String(s))});
+dlg.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>D&&D.frame(b.dataset.c)));
+window.__demoOpen=()=>dOpen;
+
+}
+
+function select(id,stay){
+  if(id&&byId[id].h!==half&&!q){half=byId[id].h;sym=null;renderChips()}
+  sel=id;renderList();
+  if(window.__focus)window.__focus(id,stay);
+  try{history.replaceState(null,'',id?'#'+id:location.pathname+location.search)}catch(e){}
+  if(id){const r=listEl.querySelector(`.row[data-id="${id}"]`);if(r)r.scrollIntoView({block:'nearest',behavior:'smooth'})}
+}
+const fromHash=()=>{const h=location.hash.slice(1);if(byId[h]&&h!==sel)select(h)};
+addEventListener('hashchange',fromHash);fromHash();
+}
+</script>
+</body>
+</html>
