@@ -366,11 +366,11 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 stage.prepend(renderer.domElement);
 const scene=new THREE.Scene();
 const camera=new THREE.PerspectiveCamera(35,1,.01,50);
-const HOME={p:new THREE.Vector3(0,1.05,3.4),t:new THREE.Vector3(0,.88,0)};
+const HOME={p:new THREE.Vector3(0,1.05,3.75),t:new THREE.Vector3(0,.9,0)};
 const HV={up:{p:new THREE.Vector3(0,1.38,2.1),t:new THREE.Vector3(0,1.25,0)},lo:{p:new THREE.Vector3(0,.62,2.3),t:new THREE.Vector3(0,.52,0)}};
-camera.position.copy(HV.up.p);
+camera.position.copy(HOME.p);
 const controls=new THREE.OrbitControls(camera,renderer.domElement);
-controls.target.copy(HV.up.t);controls.enableDamping=true;controls.minDistance=.35;controls.maxDistance=6;
+controls.target.copy(HOME.t);controls.enableDamping=true;controls.minDistance=.35;controls.maxDistance=6;
 controls.autoRotate=!reduce;controls.autoRotateSpeed=.7;
 
 const T={value:0};
