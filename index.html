@@ -28,7 +28,12 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
 .brand p{margin:4px 0 0;font-size:13px;color:#8fc9e8}
 .tools{position:absolute;right:14px;top:14px;z-index:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .tools button{font:500 14px/1 inherit;color:#dff4ff;background:rgba(79,210,255,.1);border:1px solid rgba(79,210,255,.35);border-radius:999px;padding:0 14px;height:36px;cursor:pointer}
-.tools button:hover{background:rgba(79,210,255,.22)}
+.tools button[aria-pressed=true]{background:#4fd2ff;color:#06122a;border-color:#4fd2ff}
+.face{position:absolute;right:14px;bottom:14px;z-index:2;font-weight:700;font-size:15px;padding:6px 14px 6px 30px;border-radius:999px;background:rgba(6,18,42,.75);border:1px solid #4fd2ff;color:#bff0ff;pointer-events:none}
+.face::before{content:"";position:absolute;left:12px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#4fd2ff}
+.face[data-f=back]{border-color:#7d6bff;color:#d6d0ff}.face[data-f=back]::before{background:#7d6bff}
+.face[data-f=side]{border-color:#9fdcff}
+.tools button:not([aria-pressed=true]):hover{background:rgba(79,210,255,.22)}
 .tools button:focus-visible,.row:focus-visible,.chip:focus-visible,#q:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
 .hint{position:absolute;left:20px;bottom:14px;font-size:13px;color:#8fc9e8;z-index:2;pointer-events:none}
 .tag{position:absolute;z-index:3;pointer-events:none;transform:translate(14px,-50%);display:none;white-space:nowrap}
@@ -110,6 +115,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
     <div class="tag" id="tag"><b></b><span></span></div>
     <div class="tip" id="tip"></div>
     <div class="hint">拖曳旋轉 · 滾輪縮放 · 直接點肌肉也能選取</div>
+    <div class="face" id="face" data-f="front" aria-live="polite">正面</div>
     <div class="err" id="err">3D 模型載入中…</div>
   </section>
   <aside class="panel">
@@ -374,14 +380,14 @@ controls.target.copy(HOME.t);controls.enableDamping=true;controls.minDistance=.3
 controls.autoRotate=!reduce;controls.autoRotateSpeed=.7;
 
 const T={value:0};
-const VS=`varying vec3 vN;varying vec3 vV;varying float vY;
-void main(){vec4 wp=modelMatrix*vec4(position,1.0);vY=wp.y;vec4 mv=viewMatrix*wp;vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`;
-const FS=`uniform vec3 c;uniform float k;uniform float b;uniform float p;uniform float t;varying vec3 vN;varying vec3 vV;varying float vY;
-void main(){float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),p);float s=.86+.14*sin(vY*240.0-t*2.5);float a=(f*k+b)*s;gl_FragColor=vec4(c*a,a);}`;
-function holo(col,k,b,p){return new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(col)},k:{value:k},b:{value:b},p:{value:p},t:T},vertexShader:VS,fragmentShader:FS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})}
+const VS=`varying vec3 vN;varying vec3 vV;varying float vY;varying float vOz;
+void main(){vOz=normal.z;vec4 wp=modelMatrix*vec4(position,1.0);vY=wp.y;vec4 mv=viewMatrix*wp;vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}`;
+const FS=`uniform vec3 c;uniform vec3 c2;uniform float fb;uniform float k;uniform float b;uniform float p;uniform float t;varying vec3 vN;varying vec3 vV;varying float vY;varying float vOz;
+void main(){float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),p);float s=.86+.14*sin(vY*240.0-t*2.5);float w=mix(1.0,smoothstep(-.35,.35,vOz),fb);vec3 col=mix(c2,c,w);float a=(f*k+b)*s*mix(.8,1.0,w);gl_FragColor=vec4(col*a,a);}`;
+function holo(col,k,b,p,back){return new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(col)},c2:{value:new THREE.Color(back||col)},fb:{value:back?1:0},k:{value:k},b:{value:b},p:{value:p},t:T},vertexShader:VS,fragmentShader:FS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})}
 
 const body=new THREE.Group();scene.add(body);
-const skin=holo('#4fd2ff',.6,.012,2.4),bone=holo('#d8ecff',.35,.05,1.6);
+const skin=holo('#4fd2ff',.6,.012,2.4,'#7d6bff'),bone=holo('#d8ecff',.35,.05,1.6);
 const V2=a=>a.map(p=>new THREE.Vector2(p[0],p[1]));
 function lathe(pts,mat,x=0,sz=1,seg=48){const m=new THREE.Mesh(new THREE.LatheGeometry(V2(pts),seg),mat);m.position.x=x;m.scale.z=sz;body.add(m);return m}
 function blob(mat,x,y,z,sx,sy,sz,rz=0,rx=0){const m=new THREE.Mesh(new THREE.SphereGeometry(1,32,24),mat);m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.rotation.set(rx,0,rz);body.add(m);return m}
@@ -404,6 +410,18 @@ lathe([[.0,.9],[.17,.93],[.175,.98],[.15,1.06],[.135,1.15],[.15,1.25],[.175,1.34
 blob(skin,0,.94,-.01,.19,.11,.125);
 rod(skin,[0,1.46,0],[0,1.54,0],.045);
 blob(skin,0,1.64,.005,.095,.115,.105);
+const faceM=holo('#eafcff',.5,.9,1.4),CY=new THREE.Color('#4fd2ff'),VIO=new THREE.Color('#8a6dff');const MCY=new THREE.Color('#7fd8ff'),MVIO=new THREE.Color('#a48dff');
+function tintBy(w,sk,fm){sk.uniforms.c.value.lerpColors(VIO,CY,w);fm.uniforms.b.value=.9*w*w;fm.uniforms.k.value=.5*w}
+for(const s of[1,-1])blob(faceM,s*.034,1.668,.098,.013,.009,.006);
+blob(faceM,0,1.632,.106,.011,.024,.012);blob(faceM,0,1.594,.096,.024,.005,.006);
+blob(faceM,0,1.115,.088,.009,.009,.005);
+function floorText(txt,z,flip){const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.fillStyle='#fff';x.font='900 92px "Noto Sans TC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,64,70);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(.2,.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),color:flip?'#a99cff':'#7fe3ff',transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending}));
+  m.rotation.set(-Math.PI/2,0,flip?Math.PI:0);m.position.set(0,.003,z);scene.add(m)}
+floorText('前',.78,false);floorText('後',-.78,true);
+{const sh=new THREE.Shape();sh.moveTo(0,.06);sh.lineTo(-.05,-.02);sh.lineTo(.05,-.02);sh.closePath();
+ const ar=new THREE.Mesh(new THREE.ShapeGeometry(sh),new THREE.MeshBasicMaterial({color:'#7fe3ff',transparent:true,opacity:.7,depthWrite:false,blending:THREE.AdditiveBlending}));
+ ar.rotation.x=-Math.PI/2;ar.position.set(0,.003,.56);scene.add(ar)}
 rod(bone,[0,.98,-.04],[0,1.56,-.04],.009);
 const pel=new THREE.Mesh(new THREE.TorusGeometry(.11,.012,10,40),bone);pel.position.set(0,.98,0);pel.rotation.x=Math.PI/2;pel.scale.set(1,.7,1);body.add(pel);
 
@@ -423,8 +441,14 @@ const pg=new THREE.BufferGeometry();pg.setAttribute('position',new THREE.BufferA
 const pts=new THREE.Points(pg,new THREE.PointsMaterial({color:'#7fdcff',size:.008,transparent:true,opacity:.55,blending:THREE.AdditiveBlending,depthWrite:false}));scene.add(pts);
 
 // camera flight
-let tw=null;
-function fly(p,t){if(reduce){camera.position.copy(p);controls.target.copy(t);return}tw={p0:camera.position.clone(),t0:controls.target.clone(),p1:p,t1:t,s:performance.now()}}
+let tw=null,faceState='';const faceEl=document.getElementById('face');
+function orbitTween(cam,tg,p,t){const s0=new THREE.Spherical().setFromVector3(cam.position.clone().sub(tg)),s1=new THREE.Spherical().setFromVector3(p.clone().sub(t));
+  let d=s1.theta-s0.theta;while(d>Math.PI)d-=2*Math.PI;while(d<-Math.PI)d+=2*Math.PI;if(Math.abs(Math.abs(d)-Math.PI)<.05)d=Math.PI;
+  return{t0:tg.clone(),t1:t.clone(),s0,s1,d,dur:700+600*Math.abs(d)/Math.PI,s:performance.now()}}
+function stepTween(w,cam,tg,now){const k=Math.min(1,(now-w.s)/w.dur),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+  tg.lerpVectors(w.t0,w.t1,e);const sp=new THREE.Spherical(w.s0.radius+(w.s1.radius-w.s0.radius)*e,w.s0.phi+(w.s1.phi-w.s0.phi)*e,w.s0.theta+w.d*e);
+  cam.position.setFromSpherical(sp).add(tg);cam.lookAt(tg);return k===1}
+function fly(p,t){if(reduce){camera.position.copy(p);controls.target.copy(t);return}tw=orbitTween(camera,controls.target,p,t)}
 controls.addEventListener('start',()=>{tw=null});
 function focus(m){const d=new THREE.Vector3(...VIEW[m.v]).normalize().multiplyScalar(m.d*1.7);fly(m.ctr.clone().add(d),m.ctr.clone())}
 function orbitView(v){const H=HV[half];const t=sel?byId[sel].ctr.clone():H.t.clone();const dist=sel?byId[sel].d*1.7:H.p.distanceTo(H.t);fly(t.clone().add(new THREE.Vector3(...VIEW[v]).normalize().multiplyScalar(dist)),t)}
@@ -451,7 +475,10 @@ const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
 function loop(now){
   if(window.__demoOpen&&window.__demoOpen()){requestAnimationFrame(loop);return}
   T.value=now/1000;
-  if(tw){const k=Math.min(1,(now-tw.s)/1000),e=ease(k);camera.position.lerpVectors(tw.p0,tw.p1,e);controls.target.lerpVectors(tw.t0,tw.t1,e);if(k===1)tw=null}
+  if(tw&&stepTween(tw,camera,controls.target,now))tw=null;
+  {const v=camera.position.clone().sub(controls.target),a=Math.atan2(v.x,v.z)*180/Math.PI;const wF=THREE.MathUtils.smoothstep(v.z/v.length(),-.35,.35);tintBy(wF,skin,faceM);C.idle.lerpColors(MVIO,MCY,wF);const f=Math.abs(a)<40?'front':Math.abs(a)>140?'back':'side';
+   if(f+(a>0)!==faceState){faceState=f+(a>0);faceEl.textContent=f==='front'?'正面':f==='back'?'背面':(a>0?'左側面':'右側面');faceEl.dataset.f=f;
+     document.querySelectorAll('.tools [data-v]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===f)))}}
   controls.update();
   const rel=related(),any=sel||rel.size;
   for(const m of M){const s=mst[m.id];let tk,tbv,tc;
@@ -595,7 +622,7 @@ function buildDemo(){
   const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));dstage.prepend(r.domElement);
   const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.01,30);
   const oc=new THREE.OrbitControls(cam,r.domElement);oc.enableDamping=true;oc.minDistance=.6;oc.maxDistance=7;
-  const sk=holo('#4fd2ff',.8,.035,2.0),pm=holo('#d8ecff',.6,.06,1.5),mm=holo('#ff6a3d',1.8,.25,1.6),bandM=new THREE.LineBasicMaterial({color:'#ffd36b'});
+  const sk=holo('#4fd2ff',.8,.035,2.0,'#7d6bff'),pm=holo('#d8ecff',.6,.06,1.5),mm=holo('#ff6a3d',1.8,.25,1.6),bandM=new THREE.LineBasicMaterial({color:'#ffd36b'});
   const G=(p,x=0,y=0,z=0,o)=>{const g=new THREE.Group();g.position.set(x,y,z);if(o)g.rotation.order=o;p.add(g);return g};
   const cap=(p,rad,l,y)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(rad,l,6,14),sk);m.position.y=y;p.add(m);return m};
   const ell=(p,sx,sy,sz,x,y,z,mat=sk)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);p.add(m);return m};
@@ -604,6 +631,7 @@ function buildDemo(){
   const chest=G(spine,0,.2,0,'YXZ');ell(chest,.17,.16,.11,0,.12,0);
   const neck=G(chest,0,.29,0,'YXZ');cap(neck,.04,.04,.03);
   const head=G(neck,0,.07,0);ell(head,.095,.11,.1,0,.08,.01);
+  const fm=holo('#eafcff',.5,.9,1.4),FW=new THREE.Vector3(),CP=new THREE.Vector3();{for(const s of[1,-1])ell(head,.012,.008,.006,s*.032,.1,.1,fm);ell(head,.01,.022,.012,0,.072,.108,fm);ell(head,.022,.005,.006,0,.035,.098,fm)}
   const sh={},hum={},el={},wr={},hp={},kn={},an={},MK={};
   const mk=(n,p,x,y,z,rad)=>{const o=new THREE.Object3D();o.position.set(x,y,z);p.add(o);MK[n]={o,r:rad}};
   for(const s of[1,-1]){const L=s>0?'L':'R';
@@ -653,8 +681,10 @@ function buildDemo(){
   function size(){const w=dstage.clientWidth,h=dstage.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
   const dro=new ResizeObserver(size);dro.observe(dstage);
   const CAM={front:[0,.25,1],side:[1,.22,.12],'3q':[.85,.4,1]};
-  function frame(view){const b=new THREE.Box3().setFromObject(root),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());
-    const d=Math.max(z.x,z.y,z.z)*1.55+.9;cam.position.copy(c).add(new THREE.Vector3(...CAM[view]).normalize().multiplyScalar(d));oc.target.copy(c);oc.update()}
+  let dtw=null;oc.addEventListener('start',()=>{dtw=null});
+  function frame(view,anim){const b=new THREE.Box3().setFromObject(root),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());
+    const d=Math.max(z.x,z.y,z.z)*1.55+.9,p=c.clone().add(new THREE.Vector3(...CAM[view]).normalize().multiplyScalar(d));
+    if(anim&&!reduce){dtw=orbitTween(cam,oc.target,p,c);return}dtw=null;cam.position.copy(p);oc.target.copy(c);oc.update()}
   function load(mid,id){const ex=EX[id];
     props.clear();for(const m of muscles)m.parent.remove(m);muscles=[];
     for(const s of[1,-1])for(const k of[...wr[s].children])if(k.userData.prop)wr[s].remove(k);for(const k of[...chest.children])if(k.userData.prop)chest.remove(k);
@@ -696,7 +726,8 @@ function buildDemo(){
       if(st.ball){pt('kneeL',P);pt('kneeR',Q);st.ball.position.copy(P).add(Q).multiplyScalar(.5)}
       const sq=.85+.15*Math.cos(now/220);for(const g of st.grips)g.scale.set(sq,1/sq,sq);
       mm.uniforms.b.value=.22+.08*Math.sin(now/260)}
-    T.value=now/1000;oc.update();r.render(sc,cam);requestAnimationFrame(tick)}
+    T.value=now/1000;if(dtw&&stepTween(dtw,cam,oc.target,now))dtw=null;
+    chest.getWorldDirection(FW);chest.getWorldPosition(CP);tintBy(THREE.MathUtils.smoothstep(FW.dot(cam.position.clone().sub(CP).normalize()),-.35,.35),sk,fm);oc.update();r.render(sc,cam);requestAnimationFrame(tick)}
   return{load,frame,size,start(){last=0;requestAnimationFrame(tick)},setPlay(v){playing=v},setSpeed(v){speed=v}};
 }
 const dT=document.getElementById('dT'),dM=document.getElementById('dM'),dD=document.getElementById('dD'),dC=document.getElementById('dC'),dP=document.getElementById('dP'),dS=document.getElementById('dS');
@@ -712,7 +743,7 @@ dlg.addEventListener('click',e=>{if(e.target===dlg)closeDemo()});
 addEventListener('keydown',e=>{if(e.key==='Escape'&&dOpen)closeDemo()});
 dP.addEventListener('click',()=>{const p=dP.textContent==='暫停';D.setPlay(!p);dP.textContent=p?'播放':'暫停'});
 dS.addEventListener('click',()=>{const s=dS.getAttribute('aria-pressed')!=='true';D.setSpeed(s?.45:1);dS.setAttribute('aria-pressed',String(s))});
-dlg.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>D&&D.frame(b.dataset.c)));
+dlg.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>D&&D.frame(b.dataset.c,true)));
 window.__demoOpen=()=>dOpen;
 
 }
