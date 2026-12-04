@@ -1,0 +1,133 @@
+// 酸痛地圖｜動作示範視窗：可動人形、姿勢內插、貼地計算、道具與視窗控制
+if(HAS3D){
+const dlg=document.getElementById('dlg'),dstage=document.getElementById('dstage');
+let D=null,dOpen=false,lastFocus=null;
+function buildDemo(){
+  const R=Math.PI/180;
+  const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));dstage.prepend(r.domElement);
+  const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.01,30);
+  const oc=new THREE.OrbitControls(cam,r.domElement);oc.enableDamping=true;oc.minDistance=.6;oc.maxDistance=7;
+  const sk=holo('#4fd2ff',.8,.035,2.0,'#7d6bff'),pm=holo('#d8ecff',.6,.06,1.5),mm=holo('#ff6a3d',1.8,.25,1.6),bandM=new THREE.LineBasicMaterial({color:'#ffd36b'});
+  const G=(p,x=0,y=0,z=0,o)=>{const g=new THREE.Group();g.position.set(x,y,z);if(o)g.rotation.order=o;p.add(g);return g};
+  const cap=(p,rad,l,y)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(rad,l,6,14),sk);m.position.y=y;p.add(m);return m};
+  const ell=(p,sx,sy,sz,x,y,z,mat=sk)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);p.add(m);return m};
+  const root=G(sc,0,0,0,'YXZ');ell(root,.16,.1,.1,0,0,0);
+  const spine=G(root,0,.05,0,'YXZ');cap(spine,.095,.1,.1);
+  const chest=G(spine,0,.2,0,'YXZ');ell(chest,.17,.16,.11,0,.12,0);
+  const neck=G(chest,0,.29,0,'YXZ');cap(neck,.04,.04,.03);
+  const head=G(neck,0,.07,0);ell(head,.095,.11,.1,0,.08,.01);
+  const fm=holo('#eafcff',.5,.9,1.4),FW=new THREE.Vector3(),CP=new THREE.Vector3();const dface=makeFace(head,0,.08,.005,fm);
+  const sh={},hum={},el={},wr={},hp={},kn={},an={},MK={};
+  const mk=(n,p,x,y,z,rad)=>{const o=new THREE.Object3D();o.position.set(x,y,z);p.add(o);MK[n]={o,r:rad}};
+  for(const s of[1,-1]){const L=s>0?'L':'R';
+    sh[s]=G(chest,s*.19,.24,0,'YXZ');hum[s]=G(sh[s]);cap(hum[s],.045,.19,-.14);
+    el[s]=G(hum[s],0,-.28,0);cap(el[s],.037,.17,-.12);
+    wr[s]=G(el[s],0,-.25,0,'YZX');ell(wr[s],.022,.05,.035,0,-.05,0);
+    hp[s]=G(root,s*.09,-.04,0,'YXZ');cap(hp[s],.066,.29,-.21);
+    kn[s]=G(hp[s],0,-.42,0);cap(kn[s],.05,.3,-.2);
+    an[s]=G(kn[s],0,-.41,0,'XYZ');ell(an[s],.045,.032,.11,0,-.035,.055);
+    mk('heel'+L,an[s],0,-.067,-.045,0);mk('toe'+L,an[s],0,-.06,.16,0);mk('hand'+L,wr[s],0,-.09,0,.025);
+    mk('knee'+L,kn[s],0,0,.02,.055);mk('elbow'+L,el[s],0,0,0,.04);
+    mk('thigh'+L,hp[s],0,-.21,0,.066);mk('shin'+L,kn[s],0,-.2,0,.05);mk('uarm'+L,hum[s],0,-.14,0,.045);mk('farm'+L,el[s],0,-.12,0,.037);
+    mk('hip'+L,root,s*.1,-.02,0,.08);mk('shoulder'+L,sh[s],0,0,0,.06);mk('scap'+L,chest,s*.08,.17,-.05,.06);mk('pec'+L,chest,s*.09,.15,.06,.06);
+  }
+  mk('head',head,0,.08,.01,.11);mk('pelvis',root,0,0,0,.1);mk('waist',spine,0,.1,0,.095);mk('chest',chest,0,.12,0,.11);
+  // floor
+  for(const rr of[.4,.75,1.1]){const g=new THREE.BufferGeometry().setFromPoints(new THREE.Path().absarc(0,0,rr,0,Math.PI*2).getPoints(80));const l=new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:'#4fd2ff',transparent:true,opacity:.32-rr*.15,blending:THREE.AdditiveBlending,depthWrite:false}));l.rotation.x=Math.PI/2;sc.add(l)}
+  const props=new THREE.Group();sc.add(props);
+  const dbGeo=(()=>{const g=new THREE.Group();const h=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.15,10),pm);h.rotation.x=Math.PI/2;g.add(h);for(const z of[-.075,.075]){const p=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.035,18),pm);p.rotation.x=Math.PI/2;p.position.z=z;g.add(p)}return g})();
+  const BK=['shu','sha','shf','shh','sar','el','wf','sup','hf','ha','hr','kn','an','ev'],DEF={sha:8};
+  function full(p){const o={rx:p.rx||0,ry:p.ry||0,rz:p.rz||0,x:p.x||0,z:p.z||0,up:p.up||0,sf:p.sf||0,sl:p.sl||0,st:p.st||0,nf:p.nf||0,hd:p.hd||0,nl:p.nl||0,nt:p.nt||0};
+    for(const k of BK){const d=DEF[k]||0;o[k+'L']=p[k+'L']??p[k]??d;o[k+'R']=p[k+'R']??p[k]??d}return o}
+  function apply(o){root.rotation.set(o.rx*R,o.ry*R,o.rz*R);root.position.set(o.x,0,o.z);
+    spine.rotation.set(o.sf*R/2,o.st*R/2,-o.sl*R/2);chest.rotation.set(o.sf*R/2,o.st*R/2,-o.sl*R/2);
+    neck.rotation.set(o.nf*R,o.nt*R,-o.nl*R);head.rotation.x=o.hd*R;
+    for(const s of[1,-1]){const L=s>0?'L':'R';
+      sh[s].position.y=.24+o['shu'+L]/100;sh[s].rotation.set(-o['shf'+L]*R,s*o['shh'+L]*R,s*o['sha'+L]*R);hum[s].rotation.y=s*o['sar'+L]*R;el[s].rotation.x=-o['el'+L]*R;
+      wr[s].rotation.set(0,s*o['sup'+L]*R,-s*o['wf'+L]*R);
+      hp[s].rotation.set(-o['hf'+L]*R,s*o['hr'+L]*R,s*o['ha'+L]*R);kn[s].rotation.x=o['kn'+L]*R;an[s].rotation.set(o['an'+L]*R,0,s*o['ev'+L]*R)}}
+  const V=new THREE.Vector3();let boxes=[],rollers=[],balls=[];
+  const gAt=(x,z)=>{let h=0;for(const b of boxes)if(Math.abs(x-b[0])<b[2]/2+.03&&Math.abs(z-b[1])<b[3]/2+.03)h=Math.max(h,b[4]);
+    for(const c of rollers){const al=c[0]==='x'?x-c[1]:z-c[2],ac=c[0]==='x'?z-c[2]:x-c[1];if(Math.abs(al)<c[3]/2&&Math.abs(ac)<c[4])h=Math.max(h,c[4]+Math.sqrt(c[4]*c[4]-ac*ac))}
+    for(const c of balls){const d=Math.hypot(x-c[0],z-c[1]);if(d<c[2])h=Math.max(h,c[2]+Math.sqrt(c[2]*c[2]-d*d))}
+    return h};
+  const contact=m=>{m.o.getWorldPosition(V);return V.y-m.r-gAt(V.x,V.z)};
+  function settle(o,ex){root.position.y=0;root.updateMatrixWorld(true);
+    if(ex.lv){const[a,b,ax]=ex.lv,A=MK[a],B=MK[b],base=root.rotation[ax];
+      const f=d=>{root.rotation[ax]=base+d;root.updateMatrixWorld(true);return contact(A)-contact(B)};
+      let d0=0,f0=f(0),d1=.05,f1=f(d1);
+      for(let i=0;i<10&&Math.abs(f1)>1e-4;i++){const d2=d1-f1*(d1-d0)/((f1-f0)||1e-6);d0=d1;f0=f1;d1=Math.max(-1,Math.min(1,d2));f1=f(d1)}}
+    let mn=1e9;for(const k in MK){if(ex.lift&&ex.lift.includes(k))continue;mn=Math.min(mn,contact(MK[k]))}
+    root.position.y=-mn+o.up;root.updateMatrixWorld(true)}
+  function boneFor(x,y){const s=x>=0?1:-1,ax=Math.abs(x);
+    if(ax>.185&&y>.8&&y<1.5)return y>1.13?hum[s]:(y>.86?el[s]:wr[s]);
+    if(y<.065)return an[s];if(y<.47)return kn[s];if(y<.88&&ax>.02)return hp[s];if(y<1.05)return root;if(y<1.18)return spine;if(y<1.49)return chest;return neck}
+  let st=null,muscles=[];
+  function size(){const w=dstage.clientWidth,h=dstage.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  const dro=new ResizeObserver(size);dro.observe(dstage);
+  const CAM={front:[0,.25,1],side:[1,.22,.12],'3q':[.85,.4,1]};
+  let dtw=null;oc.addEventListener('start',()=>{dtw=null});
+  function frame(view,anim){const b=new THREE.Box3().setFromObject(root),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());
+    const d=Math.max(z.x,z.y,z.z)*1.55+.9,p=c.clone().add(new THREE.Vector3(...CAM[view]).normalize().multiplyScalar(d));
+    if(anim&&!reduce){dtw=orbitTween(cam,oc.target,p,c);return}dtw=null;cam.position.copy(p);oc.target.copy(c);oc.update()}
+  function load(mid,id){const ex=EX[id];
+    props.clear();for(const m of muscles)m.parent.remove(m);muscles=[];
+    for(const s of[1,-1])for(const k of[...wr[s].children])if(k.userData.prop)wr[s].remove(k);for(const k of[...chest.children])if(k.userData.prop)chest.remove(k);
+    boxes=[];rollers=[];balls=[];
+    // rest pose -> attach target muscle
+    apply(full({}));settle(full({}),{});
+    const m=byId[mid];
+    if(m)for(const s of[1,-1])for(const p of m.p){const w=new THREE.Vector3(s*p[0],p[1],p[2]),bone=boneFor(w.x,w.y),loc=bone.worldToLocal(w.clone());
+      const o=new THREE.Mesh(new THREE.SphereGeometry(1,24,18),mm);o.position.copy(loc);o.scale.set(p[3],p[4],p[5]);o.rotation.z=s*p[6];bone.add(o);muscles.push(o)}
+    const pr=ex.pr||{};boxes=pr.box||[];rollers=pr.roller||[];balls=pr.ballF||[];
+    for(const c of rollers){const m=new THREE.Mesh(new THREE.CylinderGeometry(c[4],c[4],c[3],24,1,true),pm);m.position.set(c[1],c[4],c[2]);if(c[0]==='x')m.rotation.z=Math.PI/2;else m.rotation.x=Math.PI/2;props.add(m)}
+    for(const c of balls){const m=new THREE.Mesh(new THREE.SphereGeometry(c[2],20,16),pm);m.position.set(c[0],c[2],c[1]);props.add(m)}
+    for(const v of pr.vbox||[]){const b=new THREE.Mesh(new THREE.BoxGeometry(v[3],v[4],v[5]),pm);b.position.set(v[0],v[1],v[2]);props.add(b)}
+    for(const b of boxes){const bx=new THREE.Mesh(new THREE.BoxGeometry(b[2],b[4],b[3]),pm);bx.position.set(b[0],b[4]/2,b[1]);props.add(bx);
+      const e=new THREE.LineSegments(new THREE.EdgesGeometry(bx.geometry),new THREE.LineBasicMaterial({color:'#9fdcff',transparent:true,opacity:.6}));e.position.copy(bx.position);props.add(e)}
+    if(pr.wall!=null){const w=new THREE.Mesh(new THREE.PlaneGeometry(1.6,2.2),holo('#9fdcff',.0,.05,1));w.position.set(0,1.1,pr.wall);props.add(w);
+      const gr=new THREE.GridHelper(1.6,8,'#4fd2ff','#4fd2ff');gr.material.transparent=true;gr.material.opacity=.25;gr.rotation.x=Math.PI/2;gr.position.set(0,1.1,pr.wall);props.add(gr)}
+    if(pr.db)for(const s of[1,-1]){if(!pr.db.includes(s>0?'L':'R'))continue;const d=dbGeo.clone();d.position.y=-.06;d.userData.prop=1;wr[s].add(d)}
+    if(pr.kb){const k=new THREE.Mesh(new THREE.SphereGeometry(.085,20,16),pm);k.position.set(0,.06,.2);k.userData.prop=1;chest.add(k)}
+    const lines=(pr.lines||[]).map(([a,b])=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const l=new THREE.Line(g,bandM);props.add(l);return{a,b,g}});
+    let ball=null;if(pr.ball){ball=new THREE.Mesh(new THREE.SphereGeometry(.075,20,16),pm);props.add(ball)}
+    const grips=[];if(pr.grip)for(const s of[1,-1]){const g=new THREE.Mesh(new THREE.SphereGeometry(.035,16,12),pm);g.position.y=-.06;g.userData.prop=1;wr[s].add(g);grips.push(g)}
+    st={ex,mid,poses:ex.k.map(full),i:0,tt:0,lines,ball,grips};dface.rand();
+    apply(st.poses[0]);settle(st.poses[0],ex);frame(ex.cam||'3q');
+  }
+  const P=new THREE.Vector3(),Q=new THREE.Vector3();
+  const pt=(x,out)=>Array.isArray(x)?out.set(...x):MK[x].o.getWorldPosition(out);
+  const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
+  let last=0,playing=true,speed=1;
+  function tick(now){if(!dOpen)return;const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+    if(st){const ex=st.ex,n=st.poses.length,hold=ex.h??.35;
+      if(playing)st.tt+=dt*speed;
+      let nxt=(st.i+1)%n,dur=ex.k[nxt]._t||ex.t||1.2;
+      while(st.tt>hold+dur){st.tt-=hold+dur;st.i=nxt;nxt=(st.i+1)%n;dur=ex.k[nxt]._t||ex.t||1.2}
+      const u=st.tt<hold?0:ease((st.tt-hold)/dur),o={},a=st.poses[st.i],b=st.poses[nxt];
+      for(const k in a)o[k]=a[k]+(b[k]-a[k])*u;
+      apply(o);settle(o,ex);
+      for(const l of st.lines){pt(l.a,P);pt(l.b,Q);const ar=l.g.attributes.position.array;ar[0]=P.x;ar[1]=P.y;ar[2]=P.z;ar[3]=Q.x;ar[4]=Q.y;ar[5]=Q.z;l.g.attributes.position.needsUpdate=true}
+      if(st.ball){pt('kneeL',P);pt('kneeR',Q);st.ball.position.copy(P).add(Q).multiplyScalar(.5)}
+      const sq=.85+.15*Math.cos(now/220);for(const g of st.grips)g.scale.set(sq,1/sq,sq);
+      mm.uniforms.b.value=.22+.08*Math.sin(now/260)}
+    T.value=now/1000;dface.tick(now);if(dtw&&stepTween(dtw,cam,oc.target,now))dtw=null;
+    chest.getWorldDirection(FW);chest.getWorldPosition(CP);tintBy(THREE.MathUtils.smoothstep(FW.dot(cam.position.clone().sub(CP).normalize()),-.35,.35),sk,fm);oc.update();r.render(sc,cam);requestAnimationFrame(tick)}
+  return{load,frame,size,start(){last=0;requestAnimationFrame(tick)},setPlay(v){playing=v},setSpeed(v){speed=v}};
+}
+const dT=document.getElementById('dT'),dM=document.getElementById('dM'),dD=document.getElementById('dD'),dC=document.getElementById('dC'),dP=document.getElementById('dP'),dS=document.getElementById('dS');
+window.__demo=(mid,id,dose,btn,kind)=>{const ex=EX[id];if(!ex)return;
+  lastFocus=btn;dlg.hidden=false;dOpen=true;if(!D)D=buildDemo();D.size();
+  const m=byId[mid];dM.textContent=m?(kind==='rec'?'放鬆 ':'訓練 ')+m.zh:'';document.getElementById('dN').textContent=kind==='rec'?'橘色是這個動作要放鬆或伸展的肌群。':'橘色是這個動作主要訓練的肌群。';dT.textContent=ex.n;dD.textContent=dose||'';
+  dC.innerHTML=ex.c.map(c=>`<li>${esc(c)}</li>`).join('');
+  D.setPlay(true);D.setSpeed(1);dP.textContent='暫停';dS.textContent='慢速';dS.setAttribute('aria-pressed','false');
+  D.load(mid,id);D.start();document.getElementById('dx').focus()};
+function closeDemo(){dlg.hidden=true;dOpen=false;if(lastFocus)lastFocus.focus()}
+document.getElementById('dx').addEventListener('click',closeDemo);
+dlg.addEventListener('click',e=>{if(e.target===dlg)closeDemo()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&dOpen)closeDemo()});
+dP.addEventListener('click',()=>{const p=dP.textContent==='暫停';D.setPlay(!p);dP.textContent=p?'播放':'暫停'});
+dS.addEventListener('click',()=>{const s=dS.getAttribute('aria-pressed')!=='true';D.setSpeed(s?.45:1);dS.setAttribute('aria-pressed',String(s))});
+dlg.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>D&&D.frame(b.dataset.c,true)));
+window.__demoOpen=()=>dOpen;
+}
