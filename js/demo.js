@@ -7,7 +7,7 @@ function buildDemo(){
   const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));dstage.prepend(r.domElement);
   const sc=new THREE.Scene(),cam=new THREE.PerspectiveCamera(35,1,.01,30);
   const oc=new THREE.OrbitControls(cam,r.domElement);oc.enableDamping=true;oc.minDistance=.6;oc.maxDistance=7;
-  const sk=holo('#4fd2ff',.8,.035,2.0,'#7d6bff'),pm=holo('#d8ecff',.6,.06,1.5),mm=holo('#ff6a3d',1.8,.25,1.6),bandM=new THREE.LineBasicMaterial({color:'#ffd36b'});
+  const sk=holo('#4fd2ff',.8,.035,2.0,'#7d6bff'),pm=holo('#d8ecff',.6,.06,1.5),mm=holo('#ff6a3d',1.8,.25,1.6),bandM=new THREE.LineBasicMaterial({color:'#ffd36b'}),edgeM=new THREE.LineBasicMaterial({color:'#9fdcff',transparent:true,opacity:.6});
   const G=(p,x=0,y=0,z=0,o)=>{const g=new THREE.Group();g.position.set(x,y,z);if(o)g.rotation.order=o;p.add(g);return g};
   const cap=(p,rad,l,y)=>{const m=new THREE.Mesh(new THREE.CapsuleGeometry(rad,l,6,14),sk);m.position.y=y;p.add(m);return m};
   const ell=(p,sx,sy,sz,x,y,z,mat=sk)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,28,20),mat);m.scale.set(sx,sy,sz);m.position.set(x,y,z);p.add(m);return m};
@@ -53,6 +53,7 @@ function buildDemo(){
     return h};
   const contact=m=>{m.o.getWorldPosition(V);return V.y-m.r-gAt(V.x,V.z)};
   function settle(o,ex){root.position.y=0;root.updateMatrixWorld(true);
+    if(ex.fix){root.position.y=o.up;root.updateMatrixWorld(true);return}  // 器械：身體高度固定在座椅上
     if(ex.lv){const[a,b,ax]=ex.lv,A=MK[a],B=MK[b],base=root.rotation[ax];
       const f=d=>{root.rotation[ax]=base+d;root.updateMatrixWorld(true);return contact(A)-contact(B)};
       let d0=0,f0=f(0),d1=.05,f1=f(d1);
@@ -72,7 +73,7 @@ function buildDemo(){
     if(anim&&!reduce){dtw=orbitTween(cam,oc.target,p,c);return}dtw=null;cam.position.copy(p);oc.target.copy(c);oc.update()}
   function load(mid,id){const ex=EX[id];
     props.clear();for(const m of muscles)m.parent.remove(m);muscles=[];
-    for(const s of[1,-1])for(const k of[...wr[s].children])if(k.userData.prop)wr[s].remove(k);for(const k of[...chest.children])if(k.userData.prop)chest.remove(k);
+    {const old=[];root.traverse(o=>{if(o.userData.prop)old.push(o)});for(const o of old)o.parent.remove(o)}
     boxes=[];rollers=[];balls=[];
     // rest pose -> attach target muscle
     apply(full({}));settle(full({}),{});
@@ -82,7 +83,19 @@ function buildDemo(){
     const pr=ex.pr||{};boxes=pr.box||[];rollers=pr.roller||[];balls=pr.ballF||[];
     for(const c of rollers){const m=new THREE.Mesh(new THREE.CylinderGeometry(c[4],c[4],c[3],24,1,true),pm);m.position.set(c[1],c[4],c[2]);if(c[0]==='x')m.rotation.z=Math.PI/2;else m.rotation.x=Math.PI/2;props.add(m)}
     for(const c of balls){const m=new THREE.Mesh(new THREE.SphereGeometry(c[2],20,16),pm);m.position.set(c[0],c[2],c[1]);props.add(m)}
-    for(const v of pr.vbox||[]){const b=new THREE.Mesh(new THREE.BoxGeometry(v[3],v[4],v[5]),pm);b.position.set(v[0],v[1],v[2]);props.add(b)}
+    for(const v of pr.vbox||[]){const b=new THREE.Mesh(new THREE.BoxGeometry(v[3],v[4],v[5]),pm);b.position.set(v[0],v[1],v[2]);b.rotation.x=(v[6]||0)*R;props.add(b);
+      const e=new THREE.LineSegments(new THREE.EdgesGeometry(b.geometry),edgeM);e.position.copy(b.position);e.rotation.copy(b.rotation);props.add(e)}
+    // 綁在身體部位上的護墊／握把：{b:'shinL', p:[x,y,z], cyl:[半徑,長度]}（圓柱沿 x 軸）
+    const BONE={thighL:hp[1],thighR:hp[-1],shinL:kn[1],shinR:kn[-1],footL:an[1],footR:an[-1],handL:wr[1],handR:wr[-1],uarmL:hum[1],uarmR:hum[-1],farmL:el[1],farmR:el[-1],chest,spine,root};
+    for(const a of pr.att||[]){const m=new THREE.Mesh(new THREE.CylinderGeometry(a.cyl[0],a.cyl[0],a.cyl[1],18),pm);m.rotation.z=Math.PI/2;m.position.set(...a.p);m.userData.prop=1;BONE[a.b].add(m)}
+    if(pr.hdl)for(const s of[1,-1]){const h=new THREE.Mesh(new THREE.CylinderGeometry(.016,.016,.15,10),pm);h.rotation.x=Math.PI/2;h.position.y=-.06;h.userData.prop=1;wr[s].add(h)}
+    // 槓鈴：跟著雙手移動
+    let bar=null;if(pr.bar){bar=new THREE.Group();const rod=new THREE.Mesh(new THREE.CylinderGeometry(.014,.014,1.6,10),pm);rod.rotation.z=Math.PI/2;bar.add(rod);
+      for(const x of[-.62,.62]){const pl=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,.05,28),pm);pl.rotation.z=Math.PI/2;pl.position.x=x;bar.add(pl);
+        const pe=new THREE.LineSegments(new THREE.EdgesGeometry(pl.geometry,30),edgeM);pe.rotation.z=Math.PI/2;pe.position.x=x;bar.add(pe)}
+      if(pr.bar==='back'){bar.position.set(0,.2,-.13);bar.userData.prop=1;chest.add(bar);bar=null}else props.add(bar)}  // 'back'：槓鈴固定在上背
+    // 腿推機踏板：貼在雙腳腳底
+    let plate=null;if(pr.plate){plate=new THREE.Mesh(new THREE.BoxGeometry(.56,.03,.38),pm);props.add(plate);const pe=new THREE.LineSegments(new THREE.EdgesGeometry(plate.geometry),edgeM);plate.add(pe)}
     for(const b of boxes){const bx=new THREE.Mesh(new THREE.BoxGeometry(b[2],b[4],b[3]),pm);bx.position.set(b[0],b[4]/2,b[1]);props.add(bx);
       const e=new THREE.LineSegments(new THREE.EdgesGeometry(bx.geometry),new THREE.LineBasicMaterial({color:'#9fdcff',transparent:true,opacity:.6}));e.position.copy(bx.position);props.add(e)}
     if(pr.wall!=null){const w=new THREE.Mesh(new THREE.PlaneGeometry(1.6,2.2),holo('#9fdcff',.0,.05,1));w.position.set(0,1.1,pr.wall);props.add(w);
@@ -92,10 +105,10 @@ function buildDemo(){
     const lines=(pr.lines||[]).map(([a,b])=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const l=new THREE.Line(g,bandM);props.add(l);return{a,b,g}});
     let ball=null;if(pr.ball){ball=new THREE.Mesh(new THREE.SphereGeometry(.075,20,16),pm);props.add(ball)}
     const grips=[];if(pr.grip)for(const s of[1,-1]){const g=new THREE.Mesh(new THREE.SphereGeometry(.035,16,12),pm);g.position.y=-.06;g.userData.prop=1;wr[s].add(g);grips.push(g)}
-    st={ex,mid,poses:ex.k.map(full),i:0,tt:0,lines,ball,grips};dface.rand();
+    st={ex,mid,poses:ex.k.map(full),i:0,tt:0,lines,ball,grips,bar,plate};dface.rand();
     apply(st.poses[0]);settle(st.poses[0],ex);frame(ex.cam||'3q');
   }
-  const P=new THREE.Vector3(),Q=new THREE.Vector3();
+  const P=new THREE.Vector3(),Q=new THREE.Vector3(),XV=new THREE.Vector3(1,0,0);
   const pt=(x,out)=>Array.isArray(x)?out.set(...x):MK[x].o.getWorldPosition(out);
   const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
   let last=0,playing=true,speed=1;
@@ -109,6 +122,9 @@ function buildDemo(){
       apply(o);settle(o,ex);
       for(const l of st.lines){pt(l.a,P);pt(l.b,Q);const ar=l.g.attributes.position.array;ar[0]=P.x;ar[1]=P.y;ar[2]=P.z;ar[3]=Q.x;ar[4]=Q.y;ar[5]=Q.z;l.g.attributes.position.needsUpdate=true}
       if(st.ball){pt('kneeL',P);pt('kneeR',Q);st.ball.position.copy(P).add(Q).multiplyScalar(.5)}
+      if(st.bar){pt('handL',P);pt('handR',Q);st.bar.position.copy(P).add(Q).multiplyScalar(.5);st.bar.quaternion.setFromUnitVectors(XV,Q.clone().sub(P).normalize().negate())}
+      if(st.plate){const c=new THREE.Vector3();for(const n of['heelL','toeL','heelR','toeR'])c.add(pt(n,P));c.multiplyScalar(.25);an[1].getWorldQuaternion(st.plate.quaternion);
+        st.plate.position.copy(c).add(new THREE.Vector3(0,-.016,0).applyQuaternion(st.plate.quaternion))}
       const sq=.85+.15*Math.cos(now/220);for(const g of st.grips)g.scale.set(sq,1/sq,sq);
       mm.uniforms.b.value=.22+.08*Math.sin(now/260)}
     T.value=now/1000;dface.tick(now);if(dtw&&stepTween(dtw,cam,oc.target,now))dtw=null;
