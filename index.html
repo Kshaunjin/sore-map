@@ -387,6 +387,38 @@ void main(){float f=pow(1.0-abs(dot(normalize(vN),normalize(vV))),p);float s=.86
 function holo(col,k,b,p,back){return new THREE.ShaderMaterial({uniforms:{c:{value:new THREE.Color(col)},c2:{value:new THREE.Color(back||col)},fb:{value:back?1:0},k:{value:k},b:{value:b},p:{value:p},t:T},vertexShader:VS,fragmentShader:FS,transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide})}
 
 const body=new THREE.Group();scene.add(body);
+
+// ---- face with 4 expressions: 0 喜 1 怒 2 哀 3 樂 ----
+function makeFace(parent,cx,cy,cz,mat){
+  const g=new THREE.Group();g.position.set(cx,cy,cz);parent.add(g);
+  const zOn=(x,y)=>.105*Math.sqrt(Math.max(0,1-(x/.095)**2-(y/.115)**2))+.003;
+  const P=(x,y,dz=0)=>new THREE.Vector3(x,y,zOn(x,y)+dz);
+  const tube=(pts,r=.0028)=>new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts),16,r,6),mat);
+  const dot=(x,y,sx,sy,sz)=>{const m=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),mat);m.position.copy(P(x,y));m.scale.set(sx,sy,sz);return m};
+  const nose=dot(0,-.008,.01,.02,.011);g.add(nose);
+  const E=[];const mk=fn=>{const e=new THREE.Group();fn(e);e.visible=false;g.add(e);E.push(e)};
+  const both=(fn)=>{for(const s of[1,-1])fn(s)};
+  // 喜
+  mk(e=>{both(s=>{e.add(dot(s*.034,.028,.012,.009,.006));e.add(tube([P(s*.05,.049),P(s*.034,.055),P(s*.018,.049)]))});
+    e.add(tube([P(-.028,-.038),P(-.014,-.05),P(0,-.054),P(.014,-.05),P(.028,-.038)],.0032))});
+  // 怒
+  mk(e=>{both(s=>{e.add(dot(s*.034,.026,.013,.005,.006));e.add(tube([P(s*.052,.058),P(s*.035,.051),P(s*.016,.04)],.0034))});
+    e.add(tube([P(-.022,-.054),P(-.01,-.049),P(0,-.048),P(.01,-.049),P(.022,-.054)],.0032))});
+  // 哀
+  mk(e=>{both(s=>{e.add(dot(s*.034,.024,.011,.008,.006));e.add(tube([P(s*.052,.04),P(s*.035,.048),P(s*.016,.058)]))});
+    e.add(tube([P(-.026,-.06),P(-.013,-.05),P(0,-.047),P(.013,-.05),P(.026,-.06)],.0032));
+    const t=dot(.04,.002,.004,.008,.004);e.add(t);e.userData.tear=t});
+  // 樂
+  mk(e=>{both(s=>{e.add(tube([P(s*.048,.024),P(s*.034,.034),P(s*.02,.024)],.0032));e.add(tube([P(s*.05,.054),P(s*.034,.061),P(s*.018,.054)]))});
+    const sh=new THREE.Shape();sh.moveTo(-.03,0);sh.lineTo(.03,0);sh.absarc(0,0,.03,0,-Math.PI,true);
+    const m=new THREE.Mesh(new THREE.ShapeGeometry(sh,16),mat);m.position.set(0,-.036,zOn(0,-.05)-.004);e.add(m)});
+  let cur=-1;
+  const api={set(i){if(cur>=0)E[cur].visible=false;cur=i;E[i].visible=true;api.t0=performance.now()},
+    rand(){let i;do i=Math.floor(Math.random()*4);while(i===cur);api.set(i)},
+    tick(now){const k=Math.min(1,(now-api.t0)/260),sc=1+.25*Math.sin(k*Math.PI);E[cur].scale.setScalar(sc);
+      const t=E[2].userData.tear;if(cur===2){const u=((now-api.t0)/1600)%1;t.position.y=.002-u*.05;t.visible=u<.85}},t0:0};
+  api.rand();return api}
+
 const skin=holo('#4fd2ff',.6,.012,2.4,'#7d6bff'),bone=holo('#d8ecff',.35,.05,1.6);
 const V2=a=>a.map(p=>new THREE.Vector2(p[0],p[1]));
 function lathe(pts,mat,x=0,sz=1,seg=48){const m=new THREE.Mesh(new THREE.LatheGeometry(V2(pts),seg),mat);m.position.x=x;m.scale.z=sz;body.add(m);return m}
@@ -412,8 +444,7 @@ rod(skin,[0,1.46,0],[0,1.54,0],.045);
 blob(skin,0,1.64,.005,.095,.115,.105);
 const faceM=holo('#eafcff',.5,.9,1.4),CY=new THREE.Color('#4fd2ff'),VIO=new THREE.Color('#8a6dff');const MCY=new THREE.Color('#7fd8ff'),MVIO=new THREE.Color('#a48dff');
 function tintBy(w,sk,fm){sk.uniforms.c.value.lerpColors(VIO,CY,w);fm.uniforms.b.value=.9*w*w;fm.uniforms.k.value=.5*w}
-for(const s of[1,-1])blob(faceM,s*.034,1.668,.098,.013,.009,.006);
-blob(faceM,0,1.632,.106,.011,.024,.012);blob(faceM,0,1.594,.096,.024,.005,.006);
+const face=makeFace(body,0,1.64,.005,faceM);let faceNext=performance.now()+6000;
 blob(faceM,0,1.115,.088,.009,.009,.005);
 function floorText(txt,z,flip){const cv=document.createElement('canvas');cv.width=cv.height=128;const x=cv.getContext('2d');x.fillStyle='#fff';x.font='900 92px "Noto Sans TC",sans-serif';x.textAlign='center';x.textBaseline='middle';x.fillText(txt,64,70);
   const m=new THREE.Mesh(new THREE.PlaneGeometry(.2,.2),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cv),color:flip?'#a99cff':'#7fe3ff',transparent:true,opacity:.85,depthWrite:false,blending:THREE.AdditiveBlending}));
@@ -476,6 +507,7 @@ function loop(now){
   if(window.__demoOpen&&window.__demoOpen()){requestAnimationFrame(loop);return}
   T.value=now/1000;
   if(tw&&stepTween(tw,camera,controls.target,now))tw=null;
+  if(now>faceNext){face.rand();faceNext=now+5000+Math.random()*4000}face.tick(now);
   {const v=camera.position.clone().sub(controls.target),a=Math.atan2(v.x,v.z)*180/Math.PI;const wF=THREE.MathUtils.smoothstep(v.z/v.length(),-.35,.35);tintBy(wF,skin,faceM);C.idle.lerpColors(MVIO,MCY,wF);const f=Math.abs(a)<40?'front':Math.abs(a)>140?'back':'side';
    if(f+(a>0)!==faceState){faceState=f+(a>0);faceEl.textContent=f==='front'?'正面':f==='back'?'背面':(a>0?'左側面':'右側面');faceEl.dataset.f=f;
      document.querySelectorAll('.tools [data-v]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===f)))}}
@@ -631,7 +663,7 @@ function buildDemo(){
   const chest=G(spine,0,.2,0,'YXZ');ell(chest,.17,.16,.11,0,.12,0);
   const neck=G(chest,0,.29,0,'YXZ');cap(neck,.04,.04,.03);
   const head=G(neck,0,.07,0);ell(head,.095,.11,.1,0,.08,.01);
-  const fm=holo('#eafcff',.5,.9,1.4),FW=new THREE.Vector3(),CP=new THREE.Vector3();{for(const s of[1,-1])ell(head,.012,.008,.006,s*.032,.1,.1,fm);ell(head,.01,.022,.012,0,.072,.108,fm);ell(head,.022,.005,.006,0,.035,.098,fm)}
+  const fm=holo('#eafcff',.5,.9,1.4),FW=new THREE.Vector3(),CP=new THREE.Vector3();const dface=makeFace(head,0,.08,.005,fm);
   const sh={},hum={},el={},wr={},hp={},kn={},an={},MK={};
   const mk=(n,p,x,y,z,rad)=>{const o=new THREE.Object3D();o.position.set(x,y,z);p.add(o);MK[n]={o,r:rad}};
   for(const s of[1,-1]){const L=s>0?'L':'R';
@@ -707,7 +739,7 @@ function buildDemo(){
     const lines=(pr.lines||[]).map(([a,b])=>{const g=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const l=new THREE.Line(g,bandM);props.add(l);return{a,b,g}});
     let ball=null;if(pr.ball){ball=new THREE.Mesh(new THREE.SphereGeometry(.075,20,16),pm);props.add(ball)}
     const grips=[];if(pr.grip)for(const s of[1,-1]){const g=new THREE.Mesh(new THREE.SphereGeometry(.035,16,12),pm);g.position.y=-.06;g.userData.prop=1;wr[s].add(g);grips.push(g)}
-    st={ex,mid,poses:ex.k.map(full),i:0,tt:0,lines,ball,grips};
+    st={ex,mid,poses:ex.k.map(full),i:0,tt:0,lines,ball,grips};dface.rand();
     apply(st.poses[0]);settle(st.poses[0],ex);frame(ex.cam||'3q');
   }
   const P=new THREE.Vector3(),Q=new THREE.Vector3();
@@ -726,7 +758,7 @@ function buildDemo(){
       if(st.ball){pt('kneeL',P);pt('kneeR',Q);st.ball.position.copy(P).add(Q).multiplyScalar(.5)}
       const sq=.85+.15*Math.cos(now/220);for(const g of st.grips)g.scale.set(sq,1/sq,sq);
       mm.uniforms.b.value=.22+.08*Math.sin(now/260)}
-    T.value=now/1000;if(dtw&&stepTween(dtw,cam,oc.target,now))dtw=null;
+    T.value=now/1000;dface.tick(now);if(dtw&&stepTween(dtw,cam,oc.target,now))dtw=null;
     chest.getWorldDirection(FW);chest.getWorldPosition(CP);tintBy(THREE.MathUtils.smoothstep(FW.dot(cam.position.clone().sub(CP).normalize()),-.35,.35),sk,fm);oc.update();r.render(sc,cam);requestAnimationFrame(tick)}
   return{load,frame,size,start(){last=0;requestAnimationFrame(tick)},setPlay(v){playing=v},setSpeed(v){speed=v}};
 }
