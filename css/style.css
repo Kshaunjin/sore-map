@@ -50,7 +50,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
 .row .e{font-size:13px;color:var(--mut);display:block;font-weight:400}
 .row .ar{color:var(--mut);font-size:13px;transition:transform .2s}
 .row.rel .dot{background:var(--amb);opacity:1}
-.row[aria-expanded=true]{background:var(--card)}
+.row{scroll-margin-top:0}
+.row[aria-expanded=true]{background:var(--card);position:sticky;top:-22px;z-index:3;box-shadow:0 1px 0 var(--line),0 8px 12px -10px rgba(0,0,0,.35)}
 .row[aria-expanded=true] .dot{background:var(--hot);opacity:1;box-shadow:0 0 10px var(--hot)}
 .row[aria-expanded=true] .ar{transform:rotate(90deg)}
 .det{background:var(--card);padding:4px 14px 14px 28px;border-bottom:1px solid var(--line)}
@@ -89,6 +90,9 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
 @media(max-width:900px){
   .app{display:block;height:auto}
   .stage{position:sticky;top:0;height:50vh;min-height:300px;z-index:5}
+  .panel{overflow:visible}
+  .row{scroll-margin-top:max(50vh,300px)}
+  .row[aria-expanded=true]{top:max(50vh,300px)}
   .panel{border-left:0;padding:18px 16px 32px}
   .hint{display:none}
 }

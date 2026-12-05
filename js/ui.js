@@ -24,7 +24,8 @@ chipsEl.addEventListener('click',e=>{
   const b=e.target.closest('.chip');if(!b)return;const i=+b.dataset.i;sym=sym===i?null:i;
   renderChips();
   const r=sym===null?[]:SYM()[sym][1];
-  if(r.length===1)select(r[0]);else{if(sel&&!r.includes(sel))select(null);else renderList()}
+  // 點部位：展開第一個相關肌群（若目前展開的已在其中就保留），並捲到那裡
+  if(r.length)select(r.includes(sel)?sel:r[0]);else renderList()
 });
 document.getElementById('q').addEventListener('input',e=>{q=e.target.value.trim();renderList()});
 renderChips();renderList();
@@ -34,6 +35,7 @@ function select(id,stay){
   sel=id;renderList();
   if(window.__focus)window.__focus(id,stay);
   try{history.replaceState(null,'',id?'#'+id:location.pathname+location.search)}catch(e){}
-  if(id){const r=listEl.querySelector(`.row[data-id="${id}"]`);if(r)r.scrollIntoView({block:'nearest',behavior:'smooth'})}
+  // 把展開的肌群捲到清單最上方（手機版是 3D 畫面正下方），標題會固定在那裡
+  if(id)requestAnimationFrame(()=>{const r=listEl.querySelector(`.row[data-id="${id}"]`);if(r)r.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})})
 }
 const fromHash=()=>{const h=location.hash.slice(1);if(byId[h]&&h!==sel)select(h)};
