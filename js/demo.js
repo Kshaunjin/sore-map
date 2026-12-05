@@ -134,7 +134,7 @@ function buildDemo(){
 const dT=document.getElementById('dT'),dM=document.getElementById('dM'),dD=document.getElementById('dD'),dC=document.getElementById('dC'),dP=document.getElementById('dP'),dS=document.getElementById('dS');
 window.__demo=(mid,id,dose,btn,kind)=>{const ex=EX[id];if(!ex)return;
   lastFocus=btn;dlg.hidden=false;dOpen=true;if(!D)D=buildDemo();D.size();
-  const m=byId[mid];dM.textContent=m?(kind==='rec'?'放鬆 ':'訓練 ')+m.zh:'';document.getElementById('dN').textContent=kind==='rec'?'橘色是這個動作要放鬆或伸展的肌群。':'橘色是這個動作主要訓練的肌群。';dT.textContent=ex.n;dD.textContent=dose||'';
+  const m=byId[mid];dM.textContent=m?(kind==='rec'?'放鬆 ':RUN_KIND[kind]?RUN_KIND[kind]+' · 主要用到 ':'訓練 ')+m.zh:'';document.getElementById('dN').textContent=kind==='rec'?'橘色是這個動作要放鬆或伸展的肌群。':RUN_KIND[kind]?'橘色是這個動作主要用到的肌群。':'橘色是這個動作主要訓練的肌群。';dT.textContent=ex.n;dD.textContent=dose||'';
   dC.innerHTML=ex.c.map(c=>`<li>${esc(c)}</li>`).join('');
   D.setPlay(true);D.setSpeed(1);dP.textContent='暫停';dS.textContent='慢速';dS.setAttribute('aria-pressed','false');
   D.load(mid,id);D.start();document.getElementById('dx').focus()};

@@ -1,12 +1,19 @@
 // 酸痛地圖｜右側面板：上下半身切換、部位快選、搜尋、肌群清單與選取
-let sel=null,sym=null,q='',half='up';
+let sel=null,sym=null,q='',half='up',runCat='warm';  // half：up 上半身、lo 下半身、run 跑者
 const listEl=document.getElementById('list'),chipsEl=document.getElementById('chips'),segEl=document.getElementById('seg');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SYM=()=>half==='up'?SYM_UP:SYM_LO;
-function renderChips(){chipsEl.innerHTML=SYM().map((s,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===sym}">${esc(s[0])}</button>`).join('');
+const h2El=document.getElementById('chipsTitle'),qEl=document.getElementById('q');
+function renderChips(){const run=half==='run';h2El.textContent=run?'跑者訓練':'我哪裡痛？';qEl.hidden=run;
+  chipsEl.innerHTML=run?RUN.map(c=>`<button class="chip" data-r="${c.id}" aria-pressed="${c.id===runCat}">${esc(c.name)}</button>`).join('')
+    :SYM().map((s,i)=>`<button class="chip" data-i="${i}" aria-pressed="${i===sym}">${esc(s[0])}</button>`).join('');
   segEl.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.h===half)))}
-function related(){return new Set(sym!==null?SYM()[sym][1]:[])}
+function related(){if(half==='run')return new Set(RUN.find(c=>c.id===runCat).items.map(i=>i[3]));return new Set(sym!==null?SYM()[sym][1]:[])}
+function renderRun(){const c=RUN.find(x=>x.id===runCat);
+  listEl.innerHTML=`<div class="runintro"><p>${esc(c.intro)}</p><p class="runflow">建議順序：暖身 → 馬克操 → 跑步主課表 → 收操；重訓另外排在非高強度日。</p></div>
+  <ul class="runlist">${c.items.map(t=>`<li class="exi"><button class="ex" data-ex="${t[2]}" data-m="${t[3]}" data-d="${esc(t[1])}" data-k="${c.id}"><span class="exn">${esc(t[0])}<span class="dose">${esc(t[1])}</span></span><span class="play">▶ 示範</span></button></li>`).join('')}</ul>`}
 function renderList(){
+  if(half==='run'&&!q)return renderRun();
   const rel=related();
   let items=M.filter(m=>q?(m.zh+m.en+m.g+m.pain).toLowerCase().includes(q.toLowerCase()):(m.h===half&&(sym===null||rel.has(m.id))));
   if(!items.length){listEl.innerHTML='<p class="empty">找不到符合的肌群，換個關鍵字試試。</p>';return}
@@ -17,11 +24,13 @@ function renderList(){
     (open?`<div class="det"><h4>痛在哪裡</h4><p>${esc(m.pain)}</p><h4>常見原因</h4><ul>${m.cause.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><h4>恢復方法</h4><ul>${m.rec.map(c=>Array.isArray(c)?`<li class="exi"><button class="ex" data-ex="${c[1]}" data-m="${m.id}" data-d="${esc(c[0])}" data-k="rec"><span class="exn">${esc(c[0])}</span><span class="play">▶ 示範</span></button></li>`:`<li>${esc(c)}</li>`).join('')}</ul><h4>重訓加強</h4><ul>${m.tr.map(t=>`<li class="exi"><button class="ex" data-ex="${t[2]}" data-m="${m.id}" data-d="${esc(t[1])}"><span class="exn">${esc(t[0])}<span class="dose">${esc(t[1])}</span></span><span class="play">▶ 示範</span></button></li>`).join('')}</ul>${m.mc?`<h4>器械訓練</h4><ul>${m.mc.map(t=>`<li class="exi"><button class="ex" data-ex="${t[2]}" data-m="${m.id}" data-d="${esc(t[1])}"><span class="exn">${esc(t[0])}<span class="dose">${esc(t[1])}</span></span><span class="play">▶ 示範</span></button></li>`).join('')}</ul>`:''}</div>`:'');
   }).join('')).join('');
 }
-function setHalf(h,fly){if(h===half)return;half=h;sym=null;renderChips();renderList();if(fly&&window.__home)window.__home()}
+function setHalf(h,fly){if(h===half)return;half=h;sym=null;if(h==='run'){q='';qEl.value=''}renderChips();renderList();if(fly&&window.__home)window.__home()}
 segEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(sel)select(null,true);setHalf(b.dataset.h,true);if(window.__home)window.__home()});
 listEl.addEventListener('click',e=>{const x=e.target.closest('.ex');if(x){if(window.__demo)window.__demo(x.dataset.m,x.dataset.ex,x.dataset.d,x,x.dataset.k);return}const b=e.target.closest('.row');if(!b)return;select(sel===b.dataset.id?null:b.dataset.id)});
 chipsEl.addEventListener('click',e=>{
-  const b=e.target.closest('.chip');if(!b)return;const i=+b.dataset.i;sym=sym===i?null:i;
+  const b=e.target.closest('.chip');if(!b)return;
+  if(b.dataset.r){runCat=b.dataset.r;renderChips();renderList();return}  // 跑者分頁的類別
+  const i=+b.dataset.i;sym=sym===i?null:i;
   renderChips();
   const r=sym===null?[]:SYM()[sym][1];
   // 點部位：展開第一個相關肌群（若目前展開的已在其中就保留），並捲到那裡

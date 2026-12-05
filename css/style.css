@@ -33,7 +33,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
 .tip{position:absolute;z-index:3;pointer-events:none;font-size:13px;background:rgba(6,18,42,.85);border:1px solid rgba(79,210,255,.4);padding:4px 8px;border-radius:6px;display:none;white-space:nowrap}
 .err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:#8fc9e8}
 .panel{overflow-y:auto;border-left:1px solid var(--line);padding:22px 20px 28px}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:18px}
+.seg{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:18px}
 .seg button{font:700 16px/1 inherit;color:var(--mut);background:none;border:0;border-radius:9px;height:40px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--hot);color:#fff}
 .seg button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
@@ -42,6 +42,11 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
 .chip{font:500 14px/1 inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:999px;padding:0 12px;height:34px;cursor:pointer}
 .chip[aria-pressed=true]{background:var(--amb);border-color:var(--amb);color:#111}
 #q{width:100%;font:16px inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;height:44px;padding:0 12px;margin-bottom:6px}
+.runintro{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:2px 0 10px}
+.runintro p{margin:0;font-size:15px}
+.runintro .runflow{margin-top:6px;font-size:13px;color:var(--mut)}
+.runlist{list-style:none;margin:0;padding:0}.runlist .exi{margin:6px 0}
+#q[hidden]{display:none}
 .grp{font-size:13px;color:var(--mut);margin:16px 0 6px;font-weight:700}
 .row{width:100%;display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:10px;text-align:left;font:inherit;color:inherit;background:none;border:0;border-bottom:1px solid var(--line);padding:10px 6px;min-height:52px;cursor:pointer}
 .row:hover{background:var(--card)}
