@@ -1,7 +1,8 @@
-// 酸痛地圖｜動作示範視窗：可動人形、姿勢內插、貼地計算、道具與視窗控制
+// 酸痛地圖｜動作示範：可動人形、姿勢內插、貼地計算、道具；
+// 可以顯示在彈出視窗（找痠痛模式），也可以直接顯示在左邊大畫面（跑者訓練模式）
 if(HAS3D){
 const dlg=document.getElementById('dlg'),dstage=document.getElementById('dstage');
-let D=null,dOpen=false,lastFocus=null;
+let D=null,dOpen=false,inStage=false,lastFocus=null;
 function buildDemo(){
   const R=Math.PI/180;
   const r=new THREE.WebGLRenderer({antialias:true,alpha:true});r.setPixelRatio(Math.min(devicePixelRatio,2));dstage.prepend(r.domElement);
@@ -64,8 +65,11 @@ function buildDemo(){
     if(ax>.185&&y>.8&&y<1.5)return y>1.13?hum[s]:(y>.86?el[s]:wr[s]);
     if(y<.065)return an[s];if(y<.47)return kn[s];if(y<.88&&ax>.02)return hp[s];if(y<1.05)return root;if(y<1.18)return spine;if(y<1.49)return chest;return neck}
   let st=null,muscles=[];
-  function size(){const w=dstage.clientWidth,h=dstage.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+  let host=dstage;
+  function size(){const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;r.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
   const dro=new ResizeObserver(size);dro.observe(dstage);
+  // 把 3D 畫面搬到另一個容器（彈出視窗 ↔ 左邊大畫面）
+  function mount(el){if(host===el)return;host=el;el.prepend(r.domElement);dro.disconnect();dro.observe(el);size()}
   const CAM={front:[0,.25,1],side:[1,.22,.12],'3q':[.85,.4,1]};
   let dtw=null;oc.addEventListener('start',()=>{dtw=null});
   function frame(view,anim){const b=new THREE.Box3().setFromObject(root),c=b.getCenter(new THREE.Vector3()),z=b.getSize(new THREE.Vector3());
@@ -112,7 +116,8 @@ function buildDemo(){
   const pt=(x,out)=>Array.isArray(x)?out.set(...x):MK[x].o.getWorldPosition(out);
   const ease=x=>x<.5?4*x*x*x:1-Math.pow(-2*x+2,3)/2;
   let last=0,playing=true,speed=1;
-  function tick(now){if(!dOpen)return;const dt=Math.min(.05,(now-(last||now))/1000);last=now;
+  let running=false;
+  function tick(now){if(!dOpen&&!inStage){running=false;return}const dt=Math.min(.05,(now-(last||now))/1000);last=now;
     if(st){const ex=st.ex,n=st.poses.length,hold=ex.h??.35;
       if(playing)st.tt+=dt*speed;
       let nxt=(st.i+1)%n,dur=ex.k[nxt]._t||ex.t||1.2;
@@ -129,11 +134,11 @@ function buildDemo(){
       mm.uniforms.b.value=.22+.08*Math.sin(now/260)}
     T.value=now/1000;dface.tick(now);if(dtw&&stepTween(dtw,cam,oc.target,now))dtw=null;
     chest.getWorldDirection(FW);chest.getWorldPosition(CP);tintBy(THREE.MathUtils.smoothstep(FW.dot(cam.position.clone().sub(CP).normalize()),-.35,.35),sk,fm);oc.update();r.render(sc,cam);requestAnimationFrame(tick)}
-  return{load,frame,size,start(){last=0;requestAnimationFrame(tick)},setPlay(v){playing=v},setSpeed(v){speed=v}};
+  return{load,frame,size,mount,start(){if(running)return;running=true;last=0;requestAnimationFrame(tick)},setPlay(v){playing=v},setSpeed(v){speed=v}};
 }
 const dT=document.getElementById('dT'),dM=document.getElementById('dM'),dD=document.getElementById('dD'),dC=document.getElementById('dC'),dP=document.getElementById('dP'),dS=document.getElementById('dS');
 window.__demo=(mid,id,dose,btn,kind)=>{const ex=EX[id];if(!ex)return;
-  lastFocus=btn;dlg.hidden=false;dOpen=true;if(!D)D=buildDemo();D.size();
+  lastFocus=btn;dlg.hidden=false;dOpen=true;if(!D)D=buildDemo();D.mount(dstage);D.size();
   const m=byId[mid];dM.textContent=m?(kind==='rec'?'放鬆 ':RUN_KIND[kind]?RUN_KIND[kind]+' · 主要用到 ':'訓練 ')+m.zh:'';document.getElementById('dN').textContent=kind==='rec'?'橘色是這個動作要放鬆或伸展的肌群。':RUN_KIND[kind]?'橘色是這個動作主要用到的肌群。':'橘色是這個動作主要訓練的肌群。';dT.textContent=ex.n;dD.textContent=dose||'';
   dC.innerHTML=ex.c.map(c=>`<li>${esc(c)}</li>`).join('');
   D.setPlay(true);D.setSpeed(1);dP.textContent='暫停';dS.textContent='慢速';dS.setAttribute('aria-pressed','false');
@@ -145,5 +150,15 @@ addEventListener('keydown',e=>{if(e.key==='Escape'&&dOpen)closeDemo()});
 dP.addEventListener('click',()=>{const p=dP.textContent==='暫停';D.setPlay(!p);dP.textContent=p?'播放':'暫停'});
 dS.addEventListener('click',()=>{const s=dS.getAttribute('aria-pressed')!=='true';D.setSpeed(s?.45:1);dS.setAttribute('aria-pressed',String(s))});
 dlg.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>D&&D.frame(b.dataset.c,true)));
-window.__demoOpen=()=>dOpen;
+window.__demoOpen=()=>dOpen||inStage;
+// ---------- 跑者訓練模式：示範直接播在左邊大畫面 ----------
+const rHost=document.getElementById('runHost'),rN=document.getElementById('rN'),rD=document.getElementById('rD'),rP=document.getElementById('rP'),rS=document.getElementById('rS');
+window.__runMode=on=>{inStage=on;if(!D)D=buildDemo();
+  if(on){D.mount(rHost);D.start()}else D.mount(dstage)};
+window.__runShow=(mid,id,name,dose)=>{if(!EX[id])return;if(!D)D=buildDemo();
+  rN.textContent=name;rD.textContent=dose;D.setPlay(true);D.setSpeed(1);rP.textContent='暫停';rS.setAttribute('aria-pressed','false');
+  D.load(mid,id);D.start()};
+rP.addEventListener('click',()=>{const p=rP.textContent==='暫停';D.setPlay(!p);rP.textContent=p?'播放':'暫停'});
+rS.addEventListener('click',()=>{const s=rS.getAttribute('aria-pressed')!=='true';D.setSpeed(s?.45:1);rS.setAttribute('aria-pressed',String(s))});
+document.querySelectorAll('.rview [data-c]').forEach(b=>b.addEventListener('click',()=>D&&D.frame(b.dataset.c,true)));
 }

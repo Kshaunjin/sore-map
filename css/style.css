@@ -15,6 +15,24 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .brand{position:absolute;left:20px;top:16px;z-index:2;pointer-events:none}
 .brand h1{margin:0;font-size:clamp(22px,2.6vw,32px);line-height:1.05;font-weight:900;letter-spacing:.02em}
+.mode{display:inline-flex;gap:4px;margin-top:10px;padding:4px;border-radius:999px;background:rgba(6,18,42,.6);border:1px solid rgba(79,210,255,.35);pointer-events:auto}
+.mode button{font:700 15px/1 inherit;color:#bfe9ff;background:none;border:0;border-radius:999px;height:36px;padding:0 16px;cursor:pointer}
+.mode button[aria-pressed=true]{background:#ff6a3d;color:#fff}
+.mode button:focus-visible,.rview button:focus-visible,.rctl button:focus-visible{outline:2px solid #ff6a3d;outline-offset:2px}
+.runstage{position:absolute;inset:0;z-index:1;display:none}
+.runhost{position:absolute;inset:0}.runhost canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.rview{position:absolute;right:14px;top:14px;z-index:2;display:flex;gap:6px}
+.rview button,.rctl button{font:500 14px/1 inherit;color:#dff4ff;background:rgba(79,210,255,.12);border:1px solid rgba(79,210,255,.4);border-radius:999px;padding:0 14px;height:38px;cursor:pointer}
+.rctl button[aria-pressed=true]{background:#ff6a3d;border-color:#ff6a3d;color:#fff}
+.rbar{position:absolute;left:14px;right:14px;bottom:14px;z-index:2;display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap;pointer-events:none}
+.rbar>*{pointer-events:auto}.rinfo b{display:block;font-size:clamp(20px,2.4vw,28px);color:#fff;line-height:1.15}.rinfo span{font-size:14px;color:#9fdcff}
+.rctl{display:flex;gap:6px}
+.app.run .runstage{display:block}
+.app.run .stage>canvas{display:none!important}
+.app.run .tools,.app.run .face,.app.run .hint,.app.run .tag,.app.run .tip,.app.run .seg{display:none}
+.runlist .exi.on .ex{border-color:#ff6a3d;background:var(--card)}
+.runcue{margin:4px 0 8px;padding:8px 12px 10px 30px;background:var(--card);border-radius:10px;font-size:15px}
+.runcue li{margin:3px 0}
 .brand p{margin:4px 0 0;font-size:13px;color:#8fc9e8}
 .tools{position:absolute;right:14px;top:14px;z-index:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .tools button{font:500 14px/1 inherit;color:#dff4ff;background:rgba(79,210,255,.1);border:1px solid rgba(79,210,255,.35);border-radius:999px;padding:0 14px;height:36px;cursor:pointer}
@@ -33,7 +51,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
 .tip{position:absolute;z-index:3;pointer-events:none;font-size:13px;background:rgba(6,18,42,.85);border:1px solid rgba(79,210,255,.4);padding:4px 8px;border-radius:6px;display:none;white-space:nowrap}
 .err{position:absolute;inset:0;display:none;place-items:center;text-align:center;padding:24px;color:#8fc9e8}
 .panel{overflow-y:auto;border-left:1px solid var(--line);padding:22px 20px 28px}
-.seg{display:grid;grid-template-columns:1fr 1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:18px}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:18px}
 .seg button{font:700 16px/1 inherit;color:var(--mut);background:none;border:0;border-radius:9px;height:40px;cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--hot);color:#fff}
 .seg button:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
@@ -101,4 +119,4 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
   .panel{border-left:0;padding:18px 16px 32px}
   .hint{display:none}
 }
-@media(max-width:600px){.tools button{height:34px;padding:0 11px;font-size:13px}.brand p{display:none}}
+@media(max-width:600px){.runhost{top:92px;bottom:62px}.mode button{height:34px;padding:0 13px;font-size:14px}.rview button,.rctl button{height:34px;padding:0 11px;font-size:13px}.tools button{height:34px;padding:0 11px;font-size:13px}.brand p{display:none}}
