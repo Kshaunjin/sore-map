@@ -80,6 +80,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
 .det{background:var(--card);padding:4px 14px 14px 28px;border-bottom:1px solid var(--line)}
 .det h4{margin:12px 0 4px;font-size:14px;color:var(--hot)}
 .det p,.det li{font-size:15px;margin:0}
+.dtabs{display:flex;gap:4px;margin:14px 0 8px;padding:3px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.dtab{flex:1;font:700 14px/1 inherit;color:var(--mut);background:none;border:0;border-radius:8px;height:36px;cursor:pointer;white-space:nowrap}
+.dtab[aria-selected=true]{background:var(--hot);color:#fff}
+.dtab:not([aria-selected=true]):hover{color:var(--ink)}
+.dtab:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.dpane[hidden]{display:none}
+.det .msn{font-size:13px;color:var(--mut);margin:8px 0 0}
+@media(max-width:420px){.dtab{font-size:13px}}
 .det ul{margin:0;padding-left:18px}.det li{margin:3px 0}
 .dose{white-space:nowrap;color:var(--mut);font-size:13px;margin-left:6px}
 .empty{color:var(--mut);font-size:15px;padding:16px 4px}

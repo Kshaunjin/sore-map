@@ -1,5 +1,5 @@
 // 酸痛地圖｜模式切換（找痠痛／跑者訓練）與右側面板：上下半身切換、部位快選、搜尋、肌群清單與選取
-let sel=null,sym=null,q='',half='up',runCat='warm',runSel=null,lastHalf='up';  // half：up 上半身、lo 下半身、run 跑者訓練模式
+let sel=null,sym=null,q='',half='up',runCat='warm',runSel=null,lastHalf='up',dtab='rec';  // dtab：展開肌群時的分頁（rec 恢復方法、tr 重訓加強、mc 器械訓練）  // half：up 上半身、lo 下半身、run 跑者訓練模式
 const listEl=document.getElementById('list'),chipsEl=document.getElementById('chips'),segEl=document.getElementById('seg');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const SYM=()=>half==='up'?SYM_UP:SYM_LO;
@@ -32,12 +32,13 @@ function renderList(){
   listEl.innerHTML=groups.map(g=>`<div class="grp">${esc(g)}</div>`+items.filter(m=>m.g===g).map(m=>{
     const open=sel===m.id;
     return `<button class="row${rel.has(m.id)?' rel':''}" data-id="${m.id}" aria-expanded="${open}"><span class="dot"></span><span><span class="n">${esc(m.zh)}</span><span class="e">${esc(m.en)}</span></span><span class="ar">▸</span></button>`+
-    (open?`<div class="det"><h4>痛在哪裡</h4><p>${esc(m.pain)}</p><h4>常見原因</h4><ul>${m.cause.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><h4>恢復方法</h4><ul>${m.rec.map(c=>Array.isArray(c)?`<li class="exi"><button class="ex" data-ex="${c[1]}" data-m="${m.id}" data-d="${esc(c[0])}" data-k="rec"><span class="exn">${esc(c[0])}</span><span class="play">▶ 示範</span></button></li>`:`<li>${esc(c)}</li>`).join('')}</ul><h4>重訓加強</h4><ul>${m.tr.map(t=>`<li class="exi"><button class="ex" data-ex="${t[2]}" data-m="${m.id}" data-d="${esc(t[1])}"><span class="exn">${esc(t[0])}<span class="dose">${esc(t[1])}</span></span><span class="play">▶ 示範</span></button></li>`).join('')}</ul>${m.mc?`<h4>器械訓練</h4><ul>${m.mc.map(t=>`<li class="exi"><button class="ex" data-ex="${t[2]}" data-m="${m.id}" data-d="${esc(t[1])}"><span class="exn">${esc(t[0])}<span class="dose">${esc(t[1])}</span></span><span class="play">▶ 示範</span></button></li>`).join('')}</ul>`:''}</div>`:'');
+    (open?`<div class="det"><h4>痛在哪裡</h4><p>${esc(m.pain)}</p><h4>常見原因</h4><ul>${m.cause.map(c=>`<li>${esc(c)}</li>`).join('')}</ul>${(()=>{const t=((dtab==='mc'&&!m.mc)||(dtab==='ms'&&!m.ms))?'rec':dtab,tabs=[['rec','恢復方法']].concat(m.ms?[['ms','徒手按摩']]:[],[['tr','重訓加強']],m.mc?[['mc','器械訓練']]:[]);return `<div class="dtabs" role="tablist" aria-label="處理方式">${tabs.map(x=>`<button class="dtab" role="tab" data-t="${x[0]}" aria-selected="${x[0]===t}">${x[1]}</button>`).join('')}</div>`+`<div class="dpane" data-p="rec" role="tabpanel"${t!=='rec'?' hidden':''}><ul>${m.rec.map(c=>Array.isArray(c)?`<li class="exi"><button class="ex" data-ex="${c[1]}" data-m="${m.id}" data-d="${esc(c[0])}" data-k="rec"><span class="exn">${esc(c[0])}</span><span class="play">▶ 示範</span></button></li>`:`<li>${esc(c)}</li>`).join('')}</ul></div>${m.ms?`<div class="dpane" data-p="ms" role="tabpanel"${t!=='ms'?' hidden':''}><ul>${m.ms.map(c=>`<li>${esc(c)}</li>`).join('')}</ul><p class="msn">力道以「痠但舒服」為準，不要按到刺痛或麻；腫脹、瘀青或剛受傷的地方先不要按。</p></div>`:''}<div class="dpane" data-p="tr" role="tabpanel"${t!=='tr'?' hidden':''}><ul>${m.tr.map(t=>`<li class="exi"><button class="ex" data-ex="${t[2]}" data-m="${m.id}" data-d="${esc(t[1])}"><span class="exn">${esc(t[0])}<span class="dose">${esc(t[1])}</span></span><span class="play">▶ 示範</span></button></li>`).join('')}</ul></div>${m.mc?`<div class="dpane" data-p="mc" role="tabpanel"${t!=='mc'?' hidden':''}><ul>${m.mc.map(t=>`<li class="exi"><button class="ex" data-ex="${t[2]}" data-m="${m.id}" data-d="${esc(t[1])}"><span class="exn">${esc(t[0])}<span class="dose">${esc(t[1])}</span></span><span class="play">▶ 示範</span></button></li>`).join('')}</ul></div>`:''}`})()}</div>`:'');
   }).join('')).join('');
 }
 function setHalf(h,fly){if(h===half)return;half=h;sym=null;if(h==='run'){q='';qEl.value=''}renderChips();renderList();if(fly&&window.__home)window.__home()}
 segEl.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(sel)select(null,true);setHalf(b.dataset.h,true);if(window.__home)window.__home()});
-listEl.addEventListener('click',e=>{const x=e.target.closest('.ex');if(x){if(half==='run'){runPick(x.dataset.ex);return}if(window.__demo)window.__demo(x.dataset.m,x.dataset.ex,x.dataset.d,x,x.dataset.k);return}const b=e.target.closest('.row');if(!b)return;select(sel===b.dataset.id?null:b.dataset.id)});
+listEl.addEventListener('click',e=>{const tb=e.target.closest('.dtab');if(tb){dtab=tb.dataset.t;const d=tb.closest('.det');d.querySelectorAll('.dtab').forEach(b=>b.setAttribute('aria-selected',String(b===tb)));d.querySelectorAll('.dpane').forEach(p=>p.hidden=p.dataset.p!==dtab);return}
+  const x=e.target.closest('.ex');if(x){if(half==='run'){runPick(x.dataset.ex);return}if(window.__demo)window.__demo(x.dataset.m,x.dataset.ex,x.dataset.d,x,x.dataset.k);return}const b=e.target.closest('.row');if(!b)return;select(sel===b.dataset.id?null:b.dataset.id)});
 chipsEl.addEventListener('click',e=>{
   const b=e.target.closest('.chip');if(!b)return;
   if(b.dataset.r){runCat=b.dataset.r;renderChips();runPick(RUN.find(c=>c.id===runCat).items[0][2]);return}  // 跑者訓練的類別
@@ -53,6 +54,7 @@ renderChips();renderList();
 function select(id,stay){
   if(id&&half==='run')setMode('pain');
   if(id&&byId[id].h!==half&&!q){half=byId[id].h;sym=null;renderChips()}
+  if(id!==sel)dtab='rec';  // 換肌群時預設回到「恢復方法」
   sel=id;renderList();
   if(window.__focus)window.__focus(id,stay);
   try{history.replaceState(null,'',id?'#'+id:location.pathname+location.search)}catch(e){}
