@@ -128,3 +128,36 @@ body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans TC
   .hint{display:none}
 }
 @media(max-width:600px){.runhost{top:92px;bottom:62px}.mode button{height:34px;padding:0 13px;font-size:14px}.rview button,.rctl button{height:34px;padding:0 11px;font-size:13px}.tools button{height:34px;padding:0 11px;font-size:13px}.brand p{display:none}}
+/* 跑者傷痛模式 */
+.app.inj .seg{display:none}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.dot.l-green{background:#2fa866;opacity:1}.dot.l-yellow{background:#e0a21b;opacity:1}.dot.l-red{background:#e5484d;opacity:1}
+.injrow .dot{width:12px;height:12px}
+.lightlegend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:4px 0 0;font-size:13px;color:var(--mut)}
+.lightlegend>span{display:inline-flex;align-items:center;gap:6px}.lightlegend .dot{width:10px;height:10px}
+.injfilter{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:6px 6px 6px 12px;font-size:14px;margin:4px 0 6px}
+.injfilter button{font:500 13px/1 inherit;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:999px;height:32px;padding:0 12px;cursor:pointer}
+.injnote{font-size:13px!important;color:var(--mut);margin:10px 0 4px!important;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.badge{font-size:12px;font-weight:700;color:var(--amb);border:1px solid currentColor;border-radius:999px;padding:1px 8px;white-space:nowrap}
+.injsum{font-weight:500;margin:6px 0 2px!important}
+.injmeta{font-size:13px!important;color:var(--mut)}
+.redbox{margin:14px 0 4px;padding:2px 12px 10px;border:1px solid color-mix(in srgb,#e5484d 45%,transparent);background:color-mix(in srgb,#e5484d 7%,transparent);border-radius:10px}
+.redbox h4{color:#d33b40}
+.redlead{font-size:13px!important;color:var(--mut);margin:6px 0 2px!important}
+.lightbox{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:4px 8px;border-radius:10px;padding:10px 12px;margin:10px 0 6px;background:var(--bg);border:1px solid var(--line)}
+.lightbox .dot{width:12px;height:12px}.lightbox p{grid-column:1/-1;margin:0}
+.lightbox.l-red{border-color:color-mix(in srgb,#e5484d 50%,transparent)}
+.lightkey{width:100%;border-collapse:collapse;font-size:13px;color:var(--mut)}
+.lightkey td{padding:3px 4px;vertical-align:top}.lightkey td:first-child{width:18px;padding-top:7px}
+.medonly{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:6px 0!important}
+.backlist{margin:8px 0 0;padding-left:22px}.backlist li{margin:6px 0}
+.backlist b{display:block;font-size:15px}.backlist span{font-size:14px;color:var(--mut)}
+.injlink{font:inherit;font-weight:700;color:var(--hot);background:none;border:0;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.injlink:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.srcs a{color:var(--ink);word-break:break-word}
+.rev{font-size:12.5px!important;color:var(--mut);margin-top:6px!important}
+.injtabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}.injtabs .dtab{padding:0 2px;font-size:13.5px}
+@media(max-width:420px){.injtabs .dtab{font-size:12.5px;height:34px}}
+.lightkey .dot,.lightbox .dot{display:inline-block}
+.row.injrow .dot.l-green{background:#2fa866}.row.injrow .dot.l-yellow{background:#e0a21b}.row.injrow .dot.l-red{background:#e5484d}
+.row.injrow[aria-expanded=true] .dot{box-shadow:0 0 0 3px color-mix(in srgb,currentColor 0%,transparent),0 0 8px rgba(0,0,0,.25)}
